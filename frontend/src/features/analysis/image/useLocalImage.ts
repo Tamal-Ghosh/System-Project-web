@@ -53,3 +53,39 @@ export function createRegionPreview(image: LocalImage, region: Region): string {
   context.drawImage(image.element, bounds.x, bounds.y, bounds.width, bounds.height, 0, 0, bounds.width, bounds.height)
   return canvas.toDataURL('image/png')
 }
+
+export function createExactModelPreview(image: LocalImage, region: Region | null): string {
+  const canvas = document.createElement('canvas')
+  canvas.width = 224
+  canvas.height = 224
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Image preview is unavailable in this browser.')
+
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+
+  let srcX = 0, srcY = 0, srcW = image.width, srcH = image.height
+  if (region) {
+    const bounds = regionBounds(region, image.width, image.height)
+    if (bounds.width >= 2 && bounds.height >= 2) {
+      srcX = bounds.x
+      srcY = bounds.y
+      srcW = bounds.width
+      srcH = bounds.height
+    }
+  }
+
+  let cropX = srcX, cropY = srcY, cropW = srcW, cropH = srcH
+  if (srcW >= srcH) {
+    cropX = srcX + Math.round((srcW - srcH) / 2)
+    cropW = srcH
+    cropH = srcH
+  } else {
+    cropY = srcY + Math.round((srcH - srcW) / 2)
+    cropW = srcW
+    cropH = srcW
+  }
+
+  ctx.drawImage(image.element, cropX, cropY, cropW, cropH, 0, 0, 224, 224)
+  return canvas.toDataURL('image/png')
+}

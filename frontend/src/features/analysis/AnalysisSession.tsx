@@ -17,7 +17,7 @@ function useSessionState() {
   const [region, setRegion] = useState<Region | null>(null)
   const [history, setHistory] = useState<(Region | null)[]>([])
   const [zoom, setZoom] = useState(1)
-  const [view, setView] = useState<'original' | 'input'>('original')
+  const [view, setView] = useState<'original' | 'crop' | 'model'>('original')
   useEffect(() => { setRegion(null); setHistory([]); setZoom(1); setView('original') }, [source.image])
   return { ...source, patientName, setPatientName, patientId, setPatientId, age, setAge, sex, setSex, site, setSite, result, setResult, reportImageSnapshot, setReportImageSnapshot, tool, setTool, region, setRegion, history, setHistory, zoom, setZoom, view, setView }
 }
