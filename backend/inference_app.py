@@ -402,6 +402,25 @@ def create_app(service_factory=None):
         except MedicineCatalogUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
 
+    @app.post('/api/v1/preview')
+    async def preview_model_input(image: UploadFile = File(...)):
+        from dermfm.preview import generate_model_input_preview
+        service = getattr(app.state, 'service', None)
+        transform = getattr(getattr(service, 'predictor', None), 'transform', None)
+        try:
+            contents = await image.read(MAX_BYTES + 1)
+            try:
+                decoded = decode_image(contents)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            try:
+                return await run_in_threadpool(generate_model_input_preview, decoded, transform)
+            except Exception as exc:
+                logger.exception('Preview generation failed')
+                raise HTTPException(503, 'Preview generation failed.') from exc
+        finally:
+            await image.close()
+
     @app.post('/api/v1/analyses')
     async def analyze(image: UploadFile = File(...), age: float = Form(...), sex: str = Form(...), site: str = Form("unknown"), clinical: UploadFile | None = File(None)):
         try: encode_metadata(age, sex, site)
