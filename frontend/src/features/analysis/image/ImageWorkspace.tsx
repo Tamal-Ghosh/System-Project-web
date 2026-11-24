@@ -14,6 +14,11 @@ import {
   ScanLine,
   Crop,
   AlertTriangle,
+  CheckCircle2,
+  Info,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
 } from 'lucide-react'
 import type { LocalImage } from './useLocalImage'
 import { createRegionPreview, createExactModelPreview } from './useLocalImage'
@@ -53,6 +58,7 @@ export function ImageWorkspace({
   const [dragOver, setDragOver] = useState(false)
   const [modelScale, setModelScale] = useState<'fit' | 'native'>('fit')
   const [modelFilter, setModelFilter] = useState<'smooth' | 'pixelated'>('smooth')
+  const [showClinicalGuide, setShowClinicalGuide] = useState(false)
 
   useEffect(() => { setDraft(null); setPreview(null); setExactPreview(null); setPreviewError('') }, [image])
 
@@ -161,50 +167,37 @@ export function ImageWorkspace({
                   />
                 </div>
 
-                {/* Clear, Large-Font Doctor Guidance & Controls */}
+                {/* Hero Status Banner */}
                 <div style={{
+                  width: '100%',
+                  background: geom.clippedPercentage > 0.5 ? '#fffbeb' : '#f0fdf4',
+                  border: geom.clippedPercentage > 0.5 ? '1.5px solid #fde68a' : '1.5px solid #bbf7d0',
+                  borderLeft: geom.clippedPercentage > 0.5 ? '5px solid #f59e0b' : '5px solid #16a34a',
+                  borderRadius: '10px',
+                  padding: '16px 18px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '12px',
-                  maxWidth: '520px',
-                  width: '100%',
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '10px',
-                  padding: '16px 20px',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                  gap: '10px',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
                 }}>
-                  {/* Status row */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: '8px' }}>
-                    <span style={{ fontSize: '16.5px', fontWeight: 700, color: '#0f172a' }}>
-                      224 × 224 px · Standardized Input
-                    </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                     {geom.clippedPercentage > 0.5 ? (
-                      <span style={{
-                        fontSize: '13.5px',
-                        fontWeight: 700,
-                        padding: '4px 10px',
-                        borderRadius: '6px',
-                        background: '#fff7ed',
-                        color: '#c2410c',
-                        border: '1px solid #fed7aa',
-                      }}>
-                        ⚠️ {geom.clippedPercentage}% Clipped by Center-Crop
-                      </span>
+                      <AlertTriangle size={22} style={{ color: '#d97706', flexShrink: 0 }} />
                     ) : (
-                      <span style={{
-                        fontSize: '13.5px',
-                        fontWeight: 700,
-                        padding: '4px 10px',
-                        borderRadius: '6px',
-                        background: '#f0fdf4',
-                        color: '#15803d',
-                        border: '1px solid #bbf7d0',
-                      }}>
-                        ✓ 100% Coverage (No Margin Lost)
-                      </span>
+                      <CheckCircle2 size={22} style={{ color: '#16a34a', flexShrink: 0 }} />
                     )}
+                    <span style={{ fontSize: '16.5px', fontWeight: 700, color: geom.clippedPercentage > 0.5 ? '#9a3412' : '#14532d' }}>
+                      {geom.clippedPercentage > 0.5
+                        ? `Attention: ${geom.clippedPercentage}% of Selection Excluded by AI Window`
+                        : 'Full Lesion Preserved · 100% Captured by AI'}
+                    </span>
                   </div>
+
+                  <p style={{ margin: 0, fontSize: '14.5px', color: '#1e293b', lineHeight: 1.55 }}>
+                    {geom.clippedPercentage > 0.5
+                      ? 'The AI model analyzes a fixed square frame. The margins outside the window are excluded. Any suspicious border asymmetry or pigment network outside this frame will not be evaluated.'
+                      : 'Your selection is in a 1:1 square ratio. The full lesion and its border margins are preserved and captured for AI analysis.'}
+                  </p>
 
                   {/* Auto-Fit Action Button if clipped */}
                   {geom.clippedPercentage > 0.5 && (
@@ -214,6 +207,7 @@ export function ImageWorkspace({
                       style={{
                         width: '100%',
                         height: '42px',
+                        marginTop: '4px',
                         background: '#008579',
                         color: '#ffffff',
                         border: 'none',
@@ -225,13 +219,54 @@ export function ImageWorkspace({
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: '8px',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                        boxShadow: '0 2px 4px rgba(0,133,121,0.2)',
                       }}
                     >
                       <Crop size={18} />
                       Auto-Fit Selection to Square (100% Coverage)
                     </button>
                   )}
+                </div>
+
+                {/* Telemetry Card & Doctor Controls */}
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                  width: '100%',
+                  background: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '10px',
+                  padding: '16px',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+                }}>
+                  {/* 4 Telemetry Metrics */}
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                    gap: '10px',
+                  }}>
+                    <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '8px', border: '1px solid #edf2f7' }}>
+                      <span style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: '2px' }}>AI Frame Size</span>
+                      <strong style={{ fontSize: '15px', color: '#0f172a' }}>224 × 224 px</strong>
+                    </div>
+                    <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '8px', border: '1px solid #edf2f7' }}>
+                      <span style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: '2px' }}>Your Selection</span>
+                      <strong style={{ fontSize: '15px', color: '#0f172a' }}>{effectiveW} × {effectiveH} px</strong>
+                    </div>
+                    <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '8px', border: '1px solid #edf2f7' }}>
+                      <span style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: '2px' }}>Lesion Covered</span>
+                      <strong style={{ fontSize: '15px', color: geom.retainedPercentage >= 99 ? '#16a34a' : '#0f172a' }}>
+                        {geom.retainedPercentage}%
+                      </strong>
+                    </div>
+                    <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '8px', border: '1px solid #edf2f7' }}>
+                      <span style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: '2px' }}>Excluded Margins</span>
+                      <strong style={{ fontSize: '15px', color: geom.clippedPercentage > 0.5 ? '#d97706' : '#16a34a' }}>
+                        {geom.clippedPercentage}%
+                      </strong>
+                    </div>
+                  </div>
 
                   {/* Clean Scale & Filter Controls */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', paddingTop: '10px', borderTop: '1px solid #f1f5f9', flexWrap: 'wrap', gap: '10px' }}>
@@ -280,6 +315,47 @@ export function ImageWorkspace({
                     </div>
                   </div>
                 </div>
+
+                {/* Collapsible Clinical Explanation Note */}
+                <div style={{
+                  width: '100%',
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '10px',
+                  overflow: 'hidden',
+                }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowClinicalGuide(prev => !prev)}
+                    style={{
+                      width: '100%',
+                      padding: '12px 16px',
+                      background: 'none',
+                      border: 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      cursor: 'pointer',
+                      fontSize: '14.5px',
+                      fontWeight: 650,
+                      color: '#0f172a',
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Info size={17} style={{ color: '#008579' }} />
+                      Why should a doctor check this AI view?
+                    </span>
+                    {showClinicalGuide ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                  </button>
+
+                  {showClinicalGuide && (
+                    <div style={{ padding: '0 16px 14px 16px', fontSize: '14px', color: '#334155', lineHeight: 1.6, borderTop: '1px solid #f1f5f9' }}>
+                      <p style={{ margin: '8px 0 0 0' }}>
+                        Dermatological diagnosis relies heavily on <strong>Border Asymmetry</strong> and peripheral pigment structures (the <strong>ABCD rule</strong>). Preprocessing automatically center-crops inputs to a square frame. Checking this view ensures that center-crop preprocessing does not truncate critical lesion borders before running classification.
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
             ) : view === 'crop' ? (
               <img className="region-preview" src={preview ?? image.src} alt="Selected region crop before model preprocessing" />
@@ -287,50 +363,69 @@ export function ImageWorkspace({
               <svg className="image-selection-canvas" ref={svg} viewBox={`${image.width * (1 - 1 / zoom) / 2} ${image.height * (1 - 1 / zoom) / 2} ${image.width / zoom} ${image.height / zoom}`} preserveAspectRatio="xMidYMid meet" aria-label="Image region selection canvas" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDraft(null)}>
                 <image href={image.src} width={image.width} height={image.height} />
                 {active && bounds && (active.kind === 'rectangle' ? <rect x={bounds.x} y={bounds.y} width={bounds.width} height={bounds.height} fill="#00968818" stroke="#009688" strokeWidth={2} vectorEffect="non-scaling-stroke" /> : <path d={path} fill="#00968818" stroke="#009688" strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
-                {/* Model Field-of-View 1:1 guidelines when clipping occurs */}
+                {/* Excluded Margins Shading & Model FOV guidelines (when clipping occurs) */}
                 {geom.clippedPercentage > 0.5 && (
-                  <rect
-                    x={effectiveX + geom.x}
-                    y={effectiveY + geom.y}
-                    width={geom.w}
-                    height={geom.h}
-                    fill="none"
-                    stroke="#f59e0b"
-                    strokeWidth={2}
-                    strokeDasharray="4 4"
-                    vectorEffect="non-scaling-stroke"
-                  />
+                  <>
+                    {/* Orange-shaded excluded areas */}
+                    {geom.clippedOrientation === 'horizontal' && (
+                      <>
+                        <rect x={effectiveX} y={effectiveY} width={geom.x} height={effectiveH} fill="#f59e0b30" stroke="none" />
+                        <rect x={effectiveX + geom.x + geom.w} y={effectiveY} width={effectiveW - (geom.x + geom.w)} height={effectiveH} fill="#f59e0b30" stroke="none" />
+                      </>
+                    )}
+                    {geom.clippedOrientation === 'vertical' && (
+                      <>
+                        <rect x={effectiveX} y={effectiveY} width={effectiveW} height={geom.y} fill="#f59e0b30" stroke="none" />
+                        <rect x={effectiveX} y={effectiveY + geom.y + geom.h} width={effectiveW} height={effectiveH - (geom.y + geom.h)} fill="#f59e0b30" stroke="none" />
+                      </>
+                    )}
+                    <rect
+                      x={effectiveX + geom.x}
+                      y={effectiveY + geom.y}
+                      width={geom.w}
+                      height={geom.h}
+                      fill="none"
+                      stroke="#f59e0b"
+                      strokeWidth={2.5}
+                      strokeDasharray="5 5"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </>
                 )}
               </svg>
             )}
           </div>
 
           {/* Image size indicator row */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 12px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', flexWrap: 'wrap', gap: '8px' }}>
-            <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 14px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '13.5px', color: '#475569', fontWeight: 600 }}>
               {image.width} × {image.height} px · {bounds ? `${bounds.width} × ${bounds.height} px crop` : 'Full image'}
             </span>
             {view === 'original' && geom.clippedPercentage > 0.5 && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '12.5px', color: '#b45309', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <AlertTriangle size={14} />
-                  {geom.clippedPercentage}% will be clipped by AI Center-Crop
+                <span style={{ fontSize: '13px', color: '#b45309', fontWeight: 650, display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <AlertTriangle size={15} />
+                  {geom.clippedPercentage}% excluded by AI Center-Crop
                 </span>
                 <button
                   type="button"
                   onClick={handleSnapToSquare}
                   style={{
-                    fontSize: '12px',
+                    fontSize: '12.5px',
                     fontWeight: 650,
-                    padding: '3px 9px',
-                    borderRadius: '5px',
+                    padding: '4px 10px',
+                    borderRadius: '6px',
                     background: '#008579',
                     color: '#ffffff',
                     border: 'none',
                     cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
                   }}
                 >
-                  Snap 1:1 Square
+                  <Sparkles size={13} />
+                  Auto-Fit Square (1:1)
                 </button>
               </div>
             )}
@@ -353,9 +448,20 @@ export function ImageWorkspace({
     <div className="clinical-viewer-footer">
       <div className="viewer-mode-actions">
         <div className="image-view-switch">
-          <button className={view === 'original' ? 'selected' : ''} aria-pressed={view === 'original'} onClick={() => setView('original')}>Original photo</button>
-          <button disabled={!image || (!!region && !preview)} className={view === 'crop' ? 'selected' : ''} aria-pressed={view === 'crop'} onClick={() => setView('crop')}>Selected crop</button>
-          <button disabled={!image} className={view === 'model' ? 'selected' : ''} aria-pressed={view === 'model'} onClick={() => setView('model')}>Model View (224 × 224)</button>
+          <button className={view === 'original' ? 'selected' : ''} aria-pressed={view === 'original'} onClick={() => setView('original')}>
+            Original photo
+          </button>
+          <button disabled={!image || (!!region && !preview)} className={view === 'crop' ? 'selected' : ''} aria-pressed={view === 'crop'} onClick={() => setView('crop')}>
+            Selected crop
+          </button>
+          <button disabled={!image} className={view === 'model' ? 'selected' : ''} aria-pressed={view === 'model'} onClick={() => setView('model')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span>AI View (224 × 224)</span>
+            {geom.clippedPercentage > 0.5 && (
+              <span style={{ fontSize: '11px', background: '#fef3c7', color: '#b45309', border: '1px solid #fcd34d', padding: '1px 6px', borderRadius: '999px', fontWeight: 700 }}>
+                ⚠️ Margin alert
+              </span>
+            )}
+          </button>
         </div>
         <button type="button" className="button button--secondary" onClick={onClear} disabled={!image && !loading}>
           <RotateCcw size={15} /> New analysis
