@@ -1,9 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import { ImagePlus, Upload, Square, Pencil, Undo2, RotateCcw, ZoomIn, ZoomOut, Maximize, Trash2, ScanLine } from 'lucide-react'
+import {
+  ImagePlus,
+  Upload,
+  Square,
+  Pencil,
+  Undo2,
+  RotateCcw,
+  ZoomIn,
+  ZoomOut,
+  Maximize,
+  Trash2,
+  ScanLine,
+  Crop,
+  AlertTriangle,
+} from 'lucide-react'
 import type { LocalImage } from './useLocalImage'
-import { createRegionPreview } from './useLocalImage'
-import { clampPoint, regionBounds } from './geometry'
+import { createRegionPreview, createExactModelPreview } from './useLocalImage'
+import { clampPoint, regionBounds, computeModelInputGeometry, snapRegionToSquare } from './geometry'
 import type { Point, Region } from './geometry'
 import { useAnalysisSession } from '../AnalysisSession'
 import { lesionLocations } from '../metadata'
@@ -34,15 +48,28 @@ export function ImageWorkspace({
   const { patientName, setPatientName, patientId, setPatientId, age, setAge, sex, setSex, site, setSite, tool, setTool, region, setRegion, history, setHistory, zoom, setZoom, view, setView } = useAnalysisSession()
   const [draft, setDraft] = useState<Region | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
+  const [exactPreview, setExactPreview] = useState<string | null>(null)
   const [previewError, setPreviewError] = useState('')
   const [dragOver, setDragOver] = useState(false)
+  const [modelScale, setModelScale] = useState<'fit' | 'native'>('fit')
+  const [modelFilter, setModelFilter] = useState<'smooth' | 'pixelated'>('smooth')
 
-  useEffect(() => { setDraft(null); setPreview(null); setPreviewError('') }, [image])
+  useEffect(() => { setDraft(null); setPreview(null); setExactPreview(null); setPreviewError('') }, [image])
+
   useEffect(() => {
     setPreviewError('')
     if (!image || !region) { setPreview(null); return }
     try { setPreview(createRegionPreview(image, region)) }
     catch { setPreview(null); setPreviewError('The selected input preview could not be created. Reset the region and try again.') }
+  }, [image, region])
+
+  useEffect(() => {
+    if (!image) { setExactPreview(null); return }
+    try {
+      setExactPreview(createExactModelPreview(image, region))
+    } catch {
+      setExactPreview(null)
+    }
   }, [image, region])
 
   function point(event: PointerEvent<SVGSVGElement>): Point | null {
@@ -76,30 +103,237 @@ export function ImageWorkspace({
   const bounds = image && active ? regionBounds(active, image.width, image.height) : null
   const path = active?.points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ') + (draft ? '' : ' Z')
 
+  // Geometry calculation for Center-Crop preview
+  const effectiveW = bounds ? bounds.width : (image?.width ?? 0)
+  const effectiveH = bounds ? bounds.height : (image?.height ?? 0)
+  const effectiveX = bounds ? bounds.x : 0
+  const effectiveY = bounds ? bounds.y : 0
+  const geom = computeModelInputGeometry(effectiveW, effectiveH)
+
+  // Snap action helper
+  const handleSnapToSquare = () => {
+    if (!image) return
+    const baseRegion: Region = region ?? {
+      kind: 'rectangle',
+      points: [{ x: 0, y: 0 }, { x: image.width, y: image.height }]
+    }
+    const snapped = snapRegionToSquare(baseRegion, image.width, image.height)
+    setHistory(prev => [...prev, region])
+    setRegion(snapped)
+  }
+
   return <section className="clinical-image-panel" aria-label="Image workspace">
     <header className="clinical-panel-heading"><div><h2>Lesion image</h2></div></header>
     <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Choose dermoscopic image" onChange={event => { const file = event.target.files?.[0]; if (file) onFile(file); event.target.value = '' }} />
     <div className="clinical-toolbar" aria-label="Image tools">
-      <div className="tool-group"><button disabled={!image || view === 'input'} aria-pressed={tool === 'rectangle'} className={tool === 'rectangle' ? 'selected' : ''} onClick={() => setTool('rectangle')}><Square size={16} />Rectangle</button><button disabled={!image || view === 'input'} aria-pressed={tool === 'freehand'} className={tool === 'freehand' ? 'selected' : ''} onClick={() => setTool('freehand')}><Pencil size={16} />Freehand</button></div>
-      <div className="tool-group compact"><button disabled={!history.length} aria-label="Undo region selection" title="Undo" onClick={() => { setRegion(history.at(-1) ?? null); setHistory(previous => previous.slice(0, -1)); setView('original') }}><Undo2 size={16} /></button><button disabled={!image} onClick={reset} aria-label="Reset selection and zoom" title="Reset"><RotateCcw size={16} /></button><span className="tool-divider" /><button disabled={!image || zoom <= 1 || view === 'input'} aria-label="Zoom out" onClick={() => setZoom(value => Math.max(1, value - .5))}><ZoomOut size={16} /></button><button disabled={!image || zoom >= 4 || view === 'input'} aria-label="Zoom in" onClick={() => setZoom(value => Math.min(4, value + .5))}><ZoomIn size={16} /></button><button disabled={!image || view === 'input'} aria-label="Fit image" title="Fit image" onClick={() => setZoom(1)}><Maximize size={16} /></button></div>
+      <div className="tool-group"><button disabled={!image || view !== 'original'} aria-pressed={tool === 'rectangle'} className={tool === 'rectangle' ? 'selected' : ''} onClick={() => setTool('rectangle')}><Square size={16} />Rectangle</button><button disabled={!image || view !== 'original'} aria-pressed={tool === 'freehand'} className={tool === 'freehand' ? 'selected' : ''} onClick={() => setTool('freehand')}><Pencil size={16} />Freehand</button></div>
+      <div className="tool-group compact"><button disabled={!history.length} aria-label="Undo region selection" title="Undo" onClick={() => { setRegion(history.at(-1) ?? null); setHistory(previous => previous.slice(0, -1)); setView('original') }}><Undo2 size={16} /></button><button disabled={!image} onClick={reset} aria-label="Reset selection and zoom" title="Reset"><RotateCcw size={16} /></button><span className="tool-divider" /><button disabled={!image || zoom <= 1 || view !== 'original'} aria-label="Zoom out" onClick={() => setZoom(value => Math.max(1, value - .5))}><ZoomOut size={16} /></button><button disabled={!image || zoom >= 4 || view !== 'original'} aria-label="Zoom in" onClick={() => setZoom(value => Math.min(4, value + .5))}><ZoomIn size={16} /></button><button disabled={!image || view !== 'original'} aria-label="Fit image" title="Fit image" onClick={() => setZoom(1)}><Maximize size={16} /></button></div>
     </div>
     <div className={`clinical-viewport ${dragOver ? 'is-dragging' : ''}`} onDragOver={event => { event.preventDefault(); setDragOver(true) }} onDragLeave={() => setDragOver(false)} onDrop={event => { event.preventDefault(); setDragOver(false); const file = event.dataTransfer.files[0]; if (file) onFile(file) }}>
       {image ? (
         <div className="clinical-viewport-inner">
           <div className="viewport-stage">
-            {view === 'input' ? (
-              <img className="region-preview" src={preview ?? image.src} alt="Selected region preview before model preprocessing" />
+            {view === 'model' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '16px', gap: '14px', width: '100%' }}>
+                {/* 224x224 Canvas Model Input */}
+                <div style={{
+                  width: modelScale === 'fit' ? '300px' : '224px',
+                  height: modelScale === 'fit' ? '300px' : '224px',
+                  background: '#090d16',
+                  borderRadius: '10px',
+                  overflow: 'hidden',
+                  boxShadow: '0 4px 16px rgba(0,0,0,0.25)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: '2px solid #334155',
+                  transition: 'width 0.2s, height 0.2s',
+                }}>
+                  <img
+                    src={exactPreview ?? image.src}
+                    alt="Exact 224x224 Model Input"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      imageRendering: modelFilter === 'pixelated' ? 'pixelated' : 'auto',
+                      display: 'block',
+                    }}
+                  />
+                </div>
+
+                {/* Clear, Large-Font Doctor Guidance & Controls */}
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                  maxWidth: '520px',
+                  width: '100%',
+                  background: '#ffffff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '10px',
+                  padding: '16px 20px',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                }}>
+                  {/* Status row */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: '8px' }}>
+                    <span style={{ fontSize: '16.5px', fontWeight: 700, color: '#0f172a' }}>
+                      224 × 224 px · Standardized Input
+                    </span>
+                    {geom.clippedPercentage > 0.5 ? (
+                      <span style={{
+                        fontSize: '13.5px',
+                        fontWeight: 700,
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        background: '#fff7ed',
+                        color: '#c2410c',
+                        border: '1px solid #fed7aa',
+                      }}>
+                        ⚠️ {geom.clippedPercentage}% Clipped by Center-Crop
+                      </span>
+                    ) : (
+                      <span style={{
+                        fontSize: '13.5px',
+                        fontWeight: 700,
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        background: '#f0fdf4',
+                        color: '#15803d',
+                        border: '1px solid #bbf7d0',
+                      }}>
+                        ✓ 100% Coverage (No Margin Lost)
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Auto-Fit Action Button if clipped */}
+                  {geom.clippedPercentage > 0.5 && (
+                    <button
+                      type="button"
+                      onClick={handleSnapToSquare}
+                      style={{
+                        width: '100%',
+                        height: '42px',
+                        background: '#008579',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '8px',
+                        fontSize: '15px',
+                        fontWeight: 650,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                      }}
+                    >
+                      <Crop size={18} />
+                      Auto-Fit Selection to Square (100% Coverage)
+                    </button>
+                  )}
+
+                  {/* Clean Scale & Filter Controls */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', paddingTop: '10px', borderTop: '1px solid #f1f5f9', flexWrap: 'wrap', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: '#334155', fontWeight: 600 }}>
+                      <span>Size:</span>
+                      <div className="image-view-switch" style={{ padding: '2px' }}>
+                        <button
+                          type="button"
+                          className={modelScale === 'fit' ? 'selected' : ''}
+                          onClick={() => setModelScale('fit')}
+                          style={{ fontSize: '13.5px', padding: '4px 10px' }}
+                        >
+                          Enlarge (300px)
+                        </button>
+                        <button
+                          type="button"
+                          className={modelScale === 'native' ? 'selected' : ''}
+                          onClick={() => setModelScale('native')}
+                          style={{ fontSize: '13.5px', padding: '4px 10px' }}
+                        >
+                          Actual 224px (1:1)
+                        </button>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: '#334155', fontWeight: 600 }}>
+                      <span>Filter:</span>
+                      <div className="image-view-switch" style={{ padding: '2px' }}>
+                        <button
+                          type="button"
+                          className={modelFilter === 'smooth' ? 'selected' : ''}
+                          onClick={() => setModelFilter('smooth')}
+                          style={{ fontSize: '13.5px', padding: '4px 10px' }}
+                        >
+                          Smooth
+                        </button>
+                        <button
+                          type="button"
+                          className={modelFilter === 'pixelated' ? 'selected' : ''}
+                          onClick={() => setModelFilter('pixelated')}
+                          style={{ fontSize: '13.5px', padding: '4px 10px' }}
+                        >
+                          Raw Pixels
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : view === 'crop' ? (
+              <img className="region-preview" src={preview ?? image.src} alt="Selected region crop before model preprocessing" />
             ) : (
               <svg className="image-selection-canvas" ref={svg} viewBox={`${image.width * (1 - 1 / zoom) / 2} ${image.height * (1 - 1 / zoom) / 2} ${image.width / zoom} ${image.height / zoom}`} preserveAspectRatio="xMidYMid meet" aria-label="Image region selection canvas" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDraft(null)}>
                 <image href={image.src} width={image.width} height={image.height} />
                 {active && bounds && (active.kind === 'rectangle' ? <rect x={bounds.x} y={bounds.y} width={bounds.width} height={bounds.height} fill="#00968818" stroke="#009688" strokeWidth={2} vectorEffect="non-scaling-stroke" /> : <path d={path} fill="#00968818" stroke="#009688" strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
+                {/* Model Field-of-View 1:1 guidelines when clipping occurs */}
+                {geom.clippedPercentage > 0.5 && (
+                  <rect
+                    x={effectiveX + geom.x}
+                    y={effectiveY + geom.y}
+                    width={geom.w}
+                    height={geom.h}
+                    fill="none"
+                    stroke="#f59e0b"
+                    strokeWidth={2}
+                    strokeDasharray="4 4"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
               </svg>
             )}
           </div>
 
-          {/* Image size indicator below the lesion image */}
-          <div className="viewport-dimensions-badge">
-            <span>{image.width} × {image.height} px</span>
+          {/* Image size indicator row */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 12px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 500 }}>
+              {image.width} × {image.height} px · {bounds ? `${bounds.width} × ${bounds.height} px crop` : 'Full image'}
+            </span>
+            {view === 'original' && geom.clippedPercentage > 0.5 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '12.5px', color: '#b45309', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <AlertTriangle size={14} />
+                  {geom.clippedPercentage}% will be clipped by AI Center-Crop
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSnapToSquare}
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: 650,
+                    padding: '3px 9px',
+                    borderRadius: '5px',
+                    background: '#008579',
+                    color: '#ffffff',
+                    border: 'none',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Snap 1:1 Square
+                </button>
+              </div>
+            )}
           </div>
         </div>
       ) : (
@@ -119,9 +353,10 @@ export function ImageWorkspace({
     <div className="clinical-viewer-footer">
       <div className="viewer-mode-actions">
         <div className="image-view-switch">
-        <button className={view === 'original' ? 'selected' : ''} aria-pressed={view === 'original'} onClick={() => setView('original')}>Original</button>
-        <button disabled={!image || (!!region && !preview)} className={view === 'input' ? 'selected' : ''} aria-pressed={view === 'input'} onClick={() => setView('input')}>Input preview</button>
-      </div>
+          <button className={view === 'original' ? 'selected' : ''} aria-pressed={view === 'original'} onClick={() => setView('original')}>Original photo</button>
+          <button disabled={!image || (!!region && !preview)} className={view === 'crop' ? 'selected' : ''} aria-pressed={view === 'crop'} onClick={() => setView('crop')}>Selected crop</button>
+          <button disabled={!image} className={view === 'model' ? 'selected' : ''} aria-pressed={view === 'model'} onClick={() => setView('model')}>Model View (224 × 224)</button>
+        </div>
         <button type="button" className="button button--secondary" onClick={onClear} disabled={!image && !loading}>
           <RotateCcw size={15} /> New analysis
         </button>

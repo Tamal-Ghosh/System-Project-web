@@ -5,9 +5,14 @@ import logging
 import os
 from pathlib import Path
 
-import psycopg
-from psycopg.rows import dict_row
-from psycopg.types.json import Jsonb
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+    from psycopg.types.json import Jsonb
+except ImportError:
+    psycopg = None
+    dict_row = None
+    Jsonb = None
 from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
@@ -21,6 +26,8 @@ class DatabaseUnavailable(RuntimeError):
 
 
 def _database_url() -> str:
+    if psycopg is None:
+        raise DatabaseUnavailable("Database driver (psycopg) is not installed")
     value = os.getenv("DATABASE_URL")
     if not value:
         raise DatabaseUnavailable("Database is not configured")
