@@ -14,11 +14,9 @@ import {
   ScanLine,
   Crop,
   AlertTriangle,
-  CheckCircle2,
   Info,
   ChevronDown,
   ChevronUp,
-  Sparkles,
 } from 'lucide-react'
 import type { LocalImage } from './useLocalImage'
 import { createRegionPreview, createExactModelPreview } from './useLocalImage'
@@ -138,13 +136,18 @@ export function ImageWorkspace({
     <div className={`clinical-viewport ${dragOver ? 'is-dragging' : ''}`} onDragOver={event => { event.preventDefault(); setDragOver(true) }} onDragLeave={() => setDragOver(false)} onDrop={event => { event.preventDefault(); setDragOver(false); const file = event.dataTransfer.files[0]; if (file) onFile(file) }}>
       {image ? (
         <div className="clinical-viewport-inner">
-          <div className="viewport-stage">
+          <div className="viewport-stage" style={view === 'model' ? { overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', padding: '16px 8px' } : undefined}>
             {view === 'model' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '16px', gap: '14px', width: '100%' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', gap: '14px', width: '100%', maxWidth: '560px' }}>
                 {/* 224x224 Canvas Model Input */}
                 <div style={{
                   width: modelScale === 'fit' ? '300px' : '224px',
                   height: modelScale === 'fit' ? '300px' : '224px',
+                  minWidth: modelScale === 'fit' ? '300px' : '224px',
+                  minHeight: modelScale === 'fit' ? '300px' : '224px',
+                  maxWidth: modelScale === 'fit' ? '300px' : '224px',
+                  maxHeight: modelScale === 'fit' ? '300px' : '224px',
+                  flexShrink: 0,
                   background: '#090d16',
                   borderRadius: '10px',
                   overflow: 'hidden',
@@ -167,36 +170,37 @@ export function ImageWorkspace({
                   />
                 </div>
 
-                {/* Hero Status Banner */}
+                {/* 224 x 224 px · Standardized Input Section */}
                 <div style={{
                   width: '100%',
-                  background: geom.clippedPercentage > 0.5 ? '#fffbeb' : '#f0fdf4',
-                  border: geom.clippedPercentage > 0.5 ? '1.5px solid #fde68a' : '1.5px solid #bbf7d0',
-                  borderLeft: geom.clippedPercentage > 0.5 ? '5px solid #f59e0b' : '5px solid #16a34a',
+                  background: '#ffffff',
+                  border: '1px solid #e2e8f0',
                   borderRadius: '10px',
-                  padding: '16px 18px',
+                  padding: '14px 18px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '10px',
+                  gap: '8px',
                   boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    {geom.clippedPercentage > 0.5 ? (
-                      <AlertTriangle size={22} style={{ color: '#d97706', flexShrink: 0 }} />
-                    ) : (
-                      <CheckCircle2 size={22} style={{ color: '#16a34a', flexShrink: 0 }} />
-                    )}
-                    <span style={{ fontSize: '16.5px', fontWeight: 700, color: geom.clippedPercentage > 0.5 ? '#9a3412' : '#14532d' }}>
-                      {geom.clippedPercentage > 0.5
-                        ? `Attention: ${geom.clippedPercentage}% of Selection Excluded by AI Window`
-                        : 'Full Lesion Preserved · 100% Captured by AI'}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                    <span style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>
+                      224 × 224 px · Standardized Input
                     </span>
+                    {geom.clippedPercentage > 0.5 ? (
+                      <span style={{ fontSize: '12.5px', color: '#b45309', background: '#fef3c7', padding: '2px 8px', borderRadius: '6px', fontWeight: 700 }}>
+                        ⚠️ {geom.clippedPercentage}% Excluded
+                      </span>
+                    ) : (
+                      <span style={{ fontSize: '12.5px', color: '#16a34a', background: '#f0fdf4', padding: '2px 8px', borderRadius: '6px', fontWeight: 700 }}>
+                        ✓ 100% Coverage
+                      </span>
+                    )}
                   </div>
 
-                  <p style={{ margin: 0, fontSize: '14.5px', color: '#1e293b', lineHeight: 1.55 }}>
+                  <p style={{ margin: 0, fontSize: '13.5px', color: '#475569', lineHeight: 1.5 }}>
                     {geom.clippedPercentage > 0.5
-                      ? 'The AI model analyzes a fixed square frame. The margins outside the window are excluded. Any suspicious border asymmetry or pigment network outside this frame will not be evaluated.'
-                      : 'Your selection is in a 1:1 square ratio. The full lesion and its border margins are preserved and captured for AI analysis.'}
+                      ? `The AI model evaluates a 1:1 square frame. ${geom.clippedPercentage}% of your selected region falls outside this frame and will not be analyzed.`
+                      : 'Your selection fits within the 1:1 square frame. The full lesion is evaluated without any margin loss.'}
                   </p>
 
                   {/* Auto-Fit Action Button if clipped */}
@@ -206,13 +210,13 @@ export function ImageWorkspace({
                       onClick={handleSnapToSquare}
                       style={{
                         width: '100%',
-                        height: '42px',
+                        padding: '10px 16px',
                         marginTop: '4px',
                         background: '#008579',
                         color: '#ffffff',
                         border: 'none',
                         borderRadius: '8px',
-                        fontSize: '15px',
+                        fontSize: '14.5px',
                         fontWeight: 650,
                         cursor: 'pointer',
                         display: 'flex',
@@ -222,7 +226,7 @@ export function ImageWorkspace({
                         boxShadow: '0 2px 4px rgba(0,133,121,0.2)',
                       }}
                     >
-                      <Crop size={18} />
+                      <Crop size={17} />
                       Auto-Fit Selection to Square (100% Coverage)
                     </button>
                   )}
@@ -243,7 +247,7 @@ export function ImageWorkspace({
                   {/* 4 Telemetry Metrics */}
                   <div style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
                     gap: '10px',
                   }}>
                     <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '8px', border: '1px solid #edf2f7' }}>
@@ -277,7 +281,7 @@ export function ImageWorkspace({
                           type="button"
                           className={modelScale === 'fit' ? 'selected' : ''}
                           onClick={() => setModelScale('fit')}
-                          style={{ fontSize: '13.5px', padding: '4px 10px' }}
+                          style={{ fontSize: '13px', padding: '4px 10px', fontWeight: modelScale === 'fit' ? 700 : 500 }}
                         >
                           Enlarge (300px)
                         </button>
@@ -285,7 +289,7 @@ export function ImageWorkspace({
                           type="button"
                           className={modelScale === 'native' ? 'selected' : ''}
                           onClick={() => setModelScale('native')}
-                          style={{ fontSize: '13.5px', padding: '4px 10px' }}
+                          style={{ fontSize: '13px', padding: '4px 10px', fontWeight: modelScale === 'native' ? 700 : 500 }}
                         >
                           Actual 224px (1:1)
                         </button>
@@ -299,7 +303,7 @@ export function ImageWorkspace({
                           type="button"
                           className={modelFilter === 'smooth' ? 'selected' : ''}
                           onClick={() => setModelFilter('smooth')}
-                          style={{ fontSize: '13.5px', padding: '4px 10px' }}
+                          style={{ fontSize: '13px', padding: '4px 10px', fontWeight: modelFilter === 'smooth' ? 700 : 500 }}
                         >
                           Smooth
                         </button>
@@ -307,7 +311,7 @@ export function ImageWorkspace({
                           type="button"
                           className={modelFilter === 'pixelated' ? 'selected' : ''}
                           onClick={() => setModelFilter('pixelated')}
-                          style={{ fontSize: '13.5px', padding: '4px 10px' }}
+                          style={{ fontSize: '13px', padding: '4px 10px', fontWeight: modelFilter === 'pixelated' ? 700 : 500 }}
                         >
                           Raw Pixels
                         </button>
@@ -336,20 +340,20 @@ export function ImageWorkspace({
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       cursor: 'pointer',
-                      fontSize: '14.5px',
+                      fontSize: '14px',
                       fontWeight: 650,
                       color: '#0f172a',
                     }}
                   >
                     <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Info size={17} style={{ color: '#008579' }} />
+                      <Info size={16} style={{ color: '#008579' }} />
                       Why should a doctor check this AI view?
                     </span>
-                    {showClinicalGuide ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                    {showClinicalGuide ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                   </button>
 
                   {showClinicalGuide && (
-                    <div style={{ padding: '0 16px 14px 16px', fontSize: '14px', color: '#334155', lineHeight: 1.6, borderTop: '1px solid #f1f5f9' }}>
+                    <div style={{ padding: '0 16px 14px 16px', fontSize: '13.5px', color: '#334155', lineHeight: 1.6, borderTop: '1px solid #f1f5f9' }}>
                       <p style={{ margin: '8px 0 0 0' }}>
                         Dermatological diagnosis relies heavily on <strong>Border Asymmetry</strong> and peripheral pigment structures (the <strong>ABCD rule</strong>). Preprocessing automatically center-crops inputs to a square frame. Checking this view ensures that center-crop preprocessing does not truncate critical lesion borders before running classification.
                       </p>
@@ -396,35 +400,46 @@ export function ImageWorkspace({
             )}
           </div>
 
-          {/* Image size indicator row */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 14px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', flexWrap: 'wrap', gap: '8px' }}>
-            <span style={{ fontSize: '13.5px', color: '#475569', fontWeight: 600 }}>
-              {image.width} × {image.height} px · {bounds ? `${bounds.width} × ${bounds.height} px crop` : 'Full image'}
-            </span>
+          {/* Image size indicator row (Stacked vertically for clear clinical reading) */}
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '8px 14px',
+            background: '#f8fafc',
+            borderTop: '1px solid #e2e8f0',
+            gap: '6px',
+            width: '100%',
+          }}>
+            <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+              <span>Photo: {image.width} × {image.height} px</span>
+              {bounds && <span style={{ color: '#008579' }}>· Selection: {bounds.width} × {bounds.height} px</span>}
+            </div>
             {view === 'original' && geom.clippedPercentage > 0.5 && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '13px', color: '#b45309', fontWeight: 650, display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <AlertTriangle size={15} />
-                  {geom.clippedPercentage}% excluded by AI Center-Crop
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                <span style={{ fontSize: '12.5px', color: '#b45309', fontWeight: 650, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <AlertTriangle size={14} />
+                  {geom.clippedPercentage}% excluded
                 </span>
                 <button
                   type="button"
                   onClick={handleSnapToSquare}
                   style={{
-                    fontSize: '12.5px',
+                    fontSize: '12px',
                     fontWeight: 650,
-                    padding: '4px 10px',
+                    padding: '3px 10px',
                     borderRadius: '6px',
-                    background: '#008579',
-                    color: '#ffffff',
-                    border: 'none',
+                    background: '#fff7ed',
+                    color: '#c2410c',
+                    border: '1px solid #fdba74',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '4px',
                   }}
                 >
-                  <Sparkles size={13} />
+                  <Crop size={13} />
                   Auto-Fit Square (1:1)
                 </button>
               </div>
