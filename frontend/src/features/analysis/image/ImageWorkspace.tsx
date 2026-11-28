@@ -56,7 +56,7 @@ export function ImageWorkspace({
   const [dragOver, setDragOver] = useState(false)
   const [modelScale, setModelScale] = useState<'fit' | 'native'>('fit')
   const [modelFilter, setModelFilter] = useState<'smooth' | 'pixelated'>('smooth')
-  const [showClinicalGuide, setShowClinicalGuide] = useState(false)
+  const [showClinicalGuide, setShowClinicalGuide] = useState(true)
 
   useEffect(() => { setDraft(null); setPreview(null); setExactPreview(null); setPreviewError('') }, [image])
 
@@ -318,48 +318,48 @@ export function ImageWorkspace({
                         Auto-Fit Selection to Square (100% Coverage)
                       </button>
                     )}
-                  </div>
-                </div>
 
-                {/* Collapsible Clinical Explanation Note */}
-                <div style={{
-                  width: '100%',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '10px',
-                  overflow: 'hidden',
-                }}>
-                  <button
-                    type="button"
-                    onClick={() => setShowClinicalGuide(prev => !prev)}
-                    style={{
-                      width: '100%',
-                      padding: '12px 16px',
-                      background: 'none',
-                      border: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      cursor: 'pointer',
-                      fontSize: '14px',
-                      fontWeight: 650,
-                      color: '#0f172a',
-                    }}
-                  >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Info size={16} style={{ color: '#008579' }} />
-                      Why should a doctor check this AI view?
-                    </span>
-                    {showClinicalGuide ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                  </button>
+                    {/* Clinical Explanation Note */}
+                    <div style={{
+                      marginTop: 'auto',
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      overflow: 'hidden',
+                    }}>
+                      <button
+                        type="button"
+                        onClick={() => setShowClinicalGuide(prev => !prev)}
+                        style={{
+                          width: '100%',
+                          padding: '10px 12px',
+                          background: 'none',
+                          border: 'none',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          cursor: 'pointer',
+                          fontSize: '13px',
+                          fontWeight: 650,
+                          color: '#0f172a',
+                        }}
+                      >
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Info size={15} style={{ color: '#008579', flexShrink: 0 }} />
+                          Why should a doctor check this AI view?
+                        </span>
+                        {showClinicalGuide ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                      </button>
 
-                  {showClinicalGuide && (
-                    <div style={{ padding: '0 16px 14px 16px', fontSize: '13.5px', color: '#334155', lineHeight: 1.6, borderTop: '1px solid #f1f5f9' }}>
-                      <p style={{ margin: '8px 0 0 0' }}>
-                        Dermatological diagnosis relies heavily on <strong>Border Asymmetry</strong> and peripheral pigment structures (the <strong>ABCD rule</strong>). Preprocessing automatically center-crops inputs to a square frame. Checking this view ensures that center-crop preprocessing does not truncate critical lesion borders before running classification.
-                      </p>
+                      {showClinicalGuide && (
+                        <div style={{ padding: '0 12px 10px 12px', fontSize: '12.5px', color: '#475569', lineHeight: 1.55, borderTop: '1px solid #f1f5f9' }}>
+                          <p style={{ margin: '6px 0 0 0' }}>
+                            Dermatological diagnosis relies heavily on <strong>Border Asymmetry</strong> and peripheral pigment structures (the <strong>ABCD rule</strong>). Preprocessing automatically center-crops inputs to a square frame. Checking this view ensures that center-crop preprocessing does not truncate critical lesion borders before running classification.
+                          </p>
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
               </div>
             ) : view === 'crop' ? (
