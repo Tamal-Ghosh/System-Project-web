@@ -14,7 +14,6 @@ import {
   ScanLine,
   Crop,
   AlertTriangle,
-  CheckCircle2,
   Info,
   ChevronDown,
   ChevronUp,
@@ -140,66 +139,6 @@ export function ImageWorkspace({
           <div className="viewport-stage" style={view === 'model' ? { overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', padding: '16px', gap: '16px', width: '100%' } : undefined}>
             {view === 'model' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%', maxWidth: '820px' }}>
-                {/* Hero Status Banner */}
-                <div style={{
-                  width: '100%',
-                  background: geom.clippedPercentage > 0.5 ? '#fffbeb' : '#f0fdf4',
-                  border: geom.clippedPercentage > 0.5 ? '1.5px solid #fde68a' : '1.5px solid #bbf7d0',
-                  borderLeft: geom.clippedPercentage > 0.5 ? '5px solid #f59e0b' : '5px solid #16a34a',
-                  borderRadius: '10px',
-                  padding: '16px 18px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    {geom.clippedPercentage > 0.5 ? (
-                      <AlertTriangle size={22} style={{ color: '#d97706', flexShrink: 0 }} />
-                    ) : (
-                      <CheckCircle2 size={22} style={{ color: '#16a34a', flexShrink: 0 }} />
-                    )}
-                    <span style={{ fontSize: '16.5px', fontWeight: 700, color: geom.clippedPercentage > 0.5 ? '#9a3412' : '#14532d' }}>
-                      {geom.clippedPercentage > 0.5
-                        ? `Attention: ${geom.clippedPercentage}% of Selection Excluded by Window`
-                        : 'Full Lesion Preserved · 100% Captured'}
-                    </span>
-                  </div>
-
-                  <p style={{ margin: 0, fontSize: '14px', color: '#1e293b', lineHeight: 1.55 }}>
-                    {geom.clippedPercentage > 0.5
-                      ? `The vision model analyzes a fixed square frame. The margins (${geom.clippedPercentage}% of area) are cut off. Peripheral border structures in those excluded edges will NOT be seen by the model.`
-                      : 'Your selection has a 1:1 square aspect ratio. The entire lesion and all peripheral margins enter the model without any edge loss.'}
-                  </p>
-
-                  {geom.clippedPercentage > 0.5 && (
-                    <button
-                      type="button"
-                      onClick={handleSnapToSquare}
-                      style={{
-                        width: '100%',
-                        padding: '10px 16px',
-                        marginTop: '4px',
-                        background: '#008579',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontSize: '14.5px',
-                        fontWeight: 650,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '8px',
-                        boxShadow: '0 2px 4px rgba(0,133,121,0.2)',
-                      }}
-                    >
-                      <Crop size={17} />
-                      Auto-Fit Selection to Square (100% Coverage)
-                    </button>
-                  )}
-                </div>
-
                 {/* Two Columns: Exact Image Processed by Model & Diagnostic Framing Telemetry */}
                 <div style={{
                   display: 'grid',
