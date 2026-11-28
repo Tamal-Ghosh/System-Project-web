@@ -433,20 +433,18 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
                 </div>
               )}
 
-              <div className="leading-class-header" style={{ marginBottom: '22px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <h3 style={{ margin: 0, fontSize: '26px', fontWeight: 800, color: '#0f172a' }}>{result.leading_class}</h3>
-                    <span className={`category-tag category-tag--${CLASS_DESCRIPTIONS[result.leading_class]?.category.toLowerCase()}`} style={{ fontSize: '11px', padding: '2px 8px' }}>
+              <div className="leading-class-header">
+                <div>
+                  <div className="leading-class-title-row">
+                    <h3>{result.leading_class}</h3>
+                    <span className="leading-class-fullname">
+                      {CLASS_DESCRIPTIONS[result.leading_class]?.name}
+                    </span>
+                    <span className={`category-tag category-tag--${CLASS_DESCRIPTIONS[result.leading_class]?.category.toLowerCase()}`}>
                       {CLASS_DESCRIPTIONS[result.leading_class]?.category}
                     </span>
                   </div>
-                  <div style={{ fontSize: '15px', fontWeight: 600, color: '#475569' }}>
-                    {CLASS_DESCRIPTIONS[result.leading_class]?.name}
-                  </div>
-                  <p style={{ margin: '6px 0 0 0', fontSize: '14px', color: '#1e293b' }}>
-                    Leading model score: <strong>{((result.scores.find(item => item.label === result.leading_class)?.score ?? 0)*100).toFixed(1)}%</strong>
-                  </p>
+                  <p>Leading model score: {((result.scores.find(item => item.label === result.leading_class)?.score ?? 0)*100).toFixed(1)}%</p>
                 </div>
               </div>
 
@@ -454,41 +452,32 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
                 {[...result.scores].sort((a,b) => b.score-a.score).map(item => {
                   const meta = CLASS_DESCRIPTIONS[item.label]
                   return (
-                    <div className="class-score" key={item.label} style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'minmax(140px, 180px) 1fr 56px',
-                      alignItems: 'center',
-                      gap: '14px',
-                      padding: '8px 0',
-                      borderBottom: '1px solid #f1f5f9',
-                    }}>
-                      <div className="class-score-info" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '3px', minWidth: 0 }}>
-                        <div className="class-code-row" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span className="class-code" style={{ fontSize: '15px', fontWeight: 750, color: '#0f172a' }}>{item.label}</span>
+                    <div className="class-score" key={item.label}>
+                      <div className="class-score-info">
+                        <div className="class-code-row">
+                          <span className="class-code">{item.label}</span>
                           {meta && (
-                            <span className={`category-tag category-tag--${meta.category.toLowerCase()}`} style={{ fontSize: '10px', padding: '1px 6px' }}>
+                            <span className={`category-tag category-tag--${meta.category.toLowerCase()}`}>
                               {meta.category}
                             </span>
                           )}
                         </div>
-                        <span className="class-name" style={{ fontSize: '12px', color: '#475569', fontWeight: 500, lineHeight: 1.35, whiteSpace: 'normal' }}>
-                          {meta?.name?.split('(')[0].trim() || item.label}
-                        </span>
+                        <span className="class-name">{meta?.name?.split('(')[0].trim() || item.label}</span>
                       </div>
                       <progress
                         value={item.score}
                         max={1}
                         className={`progress--${meta?.category.toLowerCase() ?? 'default'}`}
                         aria-label={`${item.label} model score`}
-                        style={{ width: '100%', height: '10px', borderRadius: '5px' }}
                       />
-                      <strong style={{ textAlign: 'right', fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
-                        {(item.score*100).toFixed(1)}%
-                      </strong>
+                      <strong>{(item.score*100).toFixed(1)}%</strong>
                     </div>
                   )
                 })}
               </div>
+
+              <div className="inspector-provenance"><div><span>Model</span><strong>DermFM</strong></div><div><span>Members / TTA</span><strong>{result.ensemble.member_count} / {result.tta ? 'On' : 'Off'}</strong></div><div><span>Storage</span><strong>Not saved</strong></div></div>
+              {result.limitations.map(text => <p className="inspector-disclosure" key={text}><Info size={15} />{text}</p>)}
             </div>
           )
         ) : <><Unavailable icon={BarChart3} title="No classification yet" text={hasImage ? 'Your image is ready for review. Model inference will appear here once the backend is connected.' : 'Add an image on the left to prepare an analysis.'} />
