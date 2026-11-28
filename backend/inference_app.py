@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
 from dermfm.preprocessing import MAX_BYTES, decode_image, encode_metadata
 from dermfm.calibration import get_calibration_evidence
+from dermfm.rejection import get_rejection_policy_evidence
 from dermfm.loader import CLASSES
 from dermfm.explain import explain_analysis, xai_available
 from database import (
@@ -135,6 +136,9 @@ class DoctorAssessmentCreate(BaseModel):
         'routine_follow_up', 'dermatology_referral', 'biopsy_consideration',
         'additional_assessment', 'other'
     ]
+    assessment_status: Literal['assessed', 'unable_to_assess'] | None = Field(default='assessed')
+    doctor_override: bool = Field(default=False)
+    rejection_reasons: list[str] = Field(default_factory=list, max_length=12)
 
     @field_validator('patient_name', 'suspected_diagnosis', 'clinical_note', mode='before')
     @classmethod
@@ -152,6 +156,9 @@ class DoctorAssessmentUpdate(BaseModel):
         'routine_follow_up', 'dermatology_referral', 'biopsy_consideration',
         'additional_assessment', 'other'
     ]
+    assessment_status: Literal['assessed', 'unable_to_assess'] | None = Field(default='assessed')
+    doctor_override: bool = Field(default=False)
+    rejection_reasons: list[str] = Field(default_factory=list, max_length=12)
 
     @field_validator('suspected_diagnosis', 'clinical_note', mode='before')
     @classmethod
@@ -302,6 +309,10 @@ def create_app(service_factory=None):
             return get_calibration_evidence(getattr(service, 'calibration', None), service.version)
         except ValueError as exc:
             raise HTTPException(503, str(exc)) from exc
+
+    @app.get('/api/v1/model/rejection')
+    def rejection_evidence():
+        return get_rejection_policy_evidence()
 
     @app.get('/health/database')
     def database_health():

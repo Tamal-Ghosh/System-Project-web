@@ -13,8 +13,14 @@ from .preprocessing import prepare_inputs, assess_image_quality
 from .metrics import summarize
 from .calibration import load_temperature_calibration
 from .rejection import evaluate_rejection_policy
-from .conformal import evaluate_conformal_prediction
-from .ood import evaluate_ood
+try:
+    from .conformal import evaluate_conformal_prediction
+except ImportError:
+    evaluate_conformal_prediction = None
+try:
+    from .ood import evaluate_ood
+except ImportError:
+    evaluate_ood = None
 
 @dataclass(frozen=True)
 class Settings:
@@ -80,11 +86,15 @@ class InferenceService:
         scores_list = [dict(label=label, score=float(score)) for label, score in zip(CLASSES, averaged)]
         agreement_val = float(np.mean([int(p.argmax()) == winner for p in members])) if len(members) > 1 else None
         quality = assess_image_quality(image)
-        ood_result = evaluate_ood(
-            image=image,
-            probabilities=averaged,
-            members=members,
-            metadata=dict(age=age, sex=sex, site=site or "unknown"),
+        ood_result = (
+            evaluate_ood(
+                image=image,
+                probabilities=averaged,
+                members=members,
+                metadata=dict(age=age, sex=sex, site=site or "unknown"),
+            )
+            if evaluate_ood is not None
+            else None
         )
         rejection = evaluate_rejection_policy(
             scores=scores_list,
@@ -96,7 +106,7 @@ class InferenceService:
         )
         return dict(analysis_id=str(uuid.uuid4()), model_version=self.version, classes=list(CLASSES),
             leading_class=CLASSES[winner], scores=scores_list,
-            conformal_prediction=evaluate_conformal_prediction(scores_list, coverage=0.95),
+            conformal_prediction=(evaluate_conformal_prediction(scores_list, coverage=0.95) if evaluate_conformal_prediction is not None else None),
             assessment_status=rejection["status"], rejection=rejection,
             image_quality=quality,
             ood=ood_result,
