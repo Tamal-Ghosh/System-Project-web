@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Database,
+  FileDown,
   Info,
   UserCheck,
 } from 'lucide-react'
@@ -734,6 +735,40 @@ export function SubgroupPerformancePanel() {
             </div>
           )
         })()}
+
+        {/* Bottom Page Action */}
+        <div style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          alignItems: 'center',
+          marginTop: '20px',
+          paddingTop: '16px',
+          borderTop: '1px solid #e2e8f0',
+        }}>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="button button--primary"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontSize: '14px',
+              fontWeight: 650,
+              padding: '9px 18px',
+              borderRadius: '8px',
+              background: '#008579',
+              color: '#ffffff',
+              border: 'none',
+              cursor: 'pointer',
+              boxShadow: '0 2px 4px rgba(0,133,121,0.2)',
+            }}
+            title="Export or print clinical guidance summary"
+          >
+            <FileDown size={16} />
+            Export Summary
+          </button>
+        </div>
       </div>
     </div>
   )
