@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Database,
+  Download,
   FileDown,
   Info,
   UserCheck,
@@ -496,15 +497,38 @@ export function SubgroupPerformancePanel() {
 
   const ageShort = patientAgeGroup.includes('>') ? '> 65 yrs' : patientAgeGroup.includes('<') ? '< 40 yrs' : '40–65 yrs'
 
+  function exportCSV() {
+    const isLow = Boolean(matchedSiteData.low_sample || matchedAgeData?.low_sample || matchedGenderData?.low_sample)
+    const siteAcc = ((matchedSiteData.metrics?.mel_sensitivity?.value ?? 0.84) * 100).toFixed(1)
+    const ageAcc = ((matchedAgeData?.metrics?.mel_sensitivity?.value ?? 0.84) * 100).toFixed(1)
+    const genderAcc = ((matchedGenderData?.metrics?.mel_sensitivity?.value ?? 0.84) * 100).toFixed(1)
+    const rows = [
+      ['Category', 'Patient Value', 'Tested Cases (N)', 'Detection / Accuracy', 'Data Reliability', 'Doctor Action Recommendation'],
+      ['Patient Age Cohort', ageShort, String(matchedAgeData?.n || ''), `${ageAcc}%`, matchedAgeData?.low_sample ? 'Limited Data' : 'High Reliability', matchedAgeData?.low_sample ? 'Extra vigilance' : 'Standard clinical protocol'],
+      ['Biological Sex', patientGender, String(matchedGenderData?.n || ''), `${genderAcc}%`, matchedGenderData?.low_sample ? 'Limited Data' : 'High Reliability', 'Standard clinical protocol'],
+      ['Lesion Anatomical Site', matchedSiteData.subgroup, String(matchedSiteData.n), `${siteAcc}%`, isLow ? 'Caution: Limited Data' : 'High Reliability', isLow ? 'Do NOT trust Benign result alone. Perform dermoscopy and biopsy if suspicious.' : 'Safe supportive second opinion alongside routine examination.'],
+    ]
+    const csvContent = 'data:text/csv;charset=utf-8,' + rows.map(e => e.map(cell => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\n')
+    const encodedUri = encodeURI(csvContent)
+    const link = document.createElement('a')
+    link.setAttribute('href', encodedUri)
+    link.setAttribute('download', `patient_reliability_${patientSite.toLowerCase().replace(/[^a-z0-9]/g, '_')}_${patientGender.toLowerCase()}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+
   return (
     <div className="subgroup-audit-panel" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Quick Patient Check (Pre-loaded from Dashboard + Editable) */}
-      <div style={{
+      {/* 1. Quick Patient Check Inputs Card */}
+      <div className="quick-patient-check-card" style={{
         background: '#ffffff',
         border: '1px solid #e2e8f0',
         borderRadius: '10px',
         padding: '18px 20px',
         boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+        pageBreakInside: 'avoid',
+        breakInside: 'avoid',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
           <UserCheck size={18} style={{ color: '#008579' }} />
@@ -513,7 +537,7 @@ export function SubgroupPerformancePanel() {
           </h4>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '18px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
               Patient Age Cohort
@@ -562,213 +586,343 @@ export function SubgroupPerformancePanel() {
             </select>
           </div>
         </div>
+      </div>
 
-        {/* Dynamic Patient Match Card */}
-        {matchedSiteData && (() => {
-          const isLow = Boolean(matchedSiteData.low_sample || matchedAgeData?.low_sample || matchedGenderData?.low_sample)
-          const siteAcc = ((matchedSiteData.metrics?.mel_sensitivity?.value ?? 0.84) * 100).toFixed(1)
-          const ageAcc = ((matchedAgeData?.metrics?.mel_sensitivity?.value ?? 0.84) * 100).toFixed(1)
-          const genderAcc = ((matchedGenderData?.metrics?.mel_sensitivity?.value ?? 0.84) * 100).toFixed(1)
-          const isElderly = patientAgeGroup.includes('>')
+      {/* 2. Standalone Clinical Guidance Card (Force Page-Break Before on Print so it never splits in half) */}
+      {matchedSiteData && (() => {
+        const isLow = Boolean(matchedSiteData.low_sample || matchedAgeData?.low_sample || matchedGenderData?.low_sample)
+        const siteAcc = ((matchedSiteData.metrics?.mel_sensitivity?.value ?? 0.84) * 100).toFixed(1)
+        const ageAcc = ((matchedAgeData?.metrics?.mel_sensitivity?.value ?? 0.84) * 100).toFixed(1)
+        const genderAcc = ((matchedGenderData?.metrics?.mel_sensitivity?.value ?? 0.84) * 100).toFixed(1)
+        const isElderly = patientAgeGroup.includes('>')
 
-          return (
-            <div className="clinical-guidance-card" style={{
-              background: isLow ? '#fffbeb' : '#f0fdf4',
-              border: isLow ? '1px solid #fde68a' : '1px solid #bbf7d0',
-              borderLeft: isLow ? '4px solid #f59e0b' : '4px solid #16a34a',
-              borderRadius: '10px',
-              padding: '18px',
+        return (
+          <div className="clinical-guidance-card" style={{
+            background: isLow ? '#fffbeb' : '#f0fdf4',
+            border: isLow ? '1px solid #fde68a' : '1px solid #bbf7d0',
+            borderLeft: isLow ? '4px solid #f59e0b' : '4px solid #16a34a',
+            borderRadius: '10px',
+            padding: '18px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '14px',
+            pageBreakInside: 'avoid',
+            breakInside: 'avoid',
+          }}>
+            {/* Header: Clinical Guidance + Status Badge Below + Patient Profile */}
+            <div style={{
               display: 'flex',
-              flexDirection: 'column',
-              gap: '14px',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '12px',
+              paddingBottom: '12px',
+              borderBottom: isLow ? '1px solid #fde68a' : '1px solid #bbf7d0',
             }}>
-              {/* Header: Clinical Guidance + Status Badge Below + Patient Profile */}
-              <div style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '12px',
-                paddingBottom: '12px',
-                borderBottom: isLow ? '1px solid #fde68a' : '1px solid #bbf7d0',
-              }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                  {isLow ? (
-                    <AlertTriangle size={20} style={{ color: '#d97706', flexShrink: 0, marginTop: '2px' }} />
-                  ) : (
-                    <CheckCircle2 size={20} style={{ color: '#16a34a', flexShrink: 0, marginTop: '2px' }} />
-                  )}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <strong style={{ fontSize: '14.5px', color: '#0f172a', lineHeight: 1.2 }}>
-                      Clinical Guidance
-                    </strong>
-                    <div>
-                      <span style={{
-                        display: 'inline-block',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        padding: '3px 10px',
-                        borderRadius: '6px',
-                        background: isLow ? '#fef3c7' : '#dcfce7',
-                        color: isLow ? '#b45309' : '#15803d',
-                        border: isLow ? '1px solid #fcd34d' : '1px solid #86efac',
-                      }}>
-                        {isLow ? 'Caution: Limited Data' : 'Reliable Coverage'}
-                      </span>
-                    </div>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                {isLow ? (
+                  <AlertTriangle size={20} style={{ color: '#d97706', flexShrink: 0, marginTop: '2px' }} />
+                ) : (
+                  <CheckCircle2 size={20} style={{ color: '#16a34a', flexShrink: 0, marginTop: '2px' }} />
+                )}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <strong style={{ fontSize: '14.5px', color: '#0f172a', lineHeight: 1.2 }}>
+                    Clinical Guidance
+                  </strong>
+                  <div>
+                    <span style={{
+                      display: 'inline-block',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      padding: '3px 10px',
+                      borderRadius: '6px',
+                      background: isLow ? '#fef3c7' : '#dcfce7',
+                      color: isLow ? '#b45309' : '#15803d',
+                      border: isLow ? '1px solid #fcd34d' : '1px solid #86efac',
+                    }}>
+                      {isLow ? 'Caution: Limited Data' : 'Reliable Coverage'}
+                    </span>
                   </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '12px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#334155', padding: '2px 8px', borderRadius: '999px', fontWeight: 500 }}>
-                    {ageShort}
-                  </span>
-                  <span style={{ fontSize: '12px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#334155', padding: '2px 8px', borderRadius: '999px', fontWeight: 500 }}>
-                    {patientGender}
-                  </span>
-                  <span style={{ fontSize: '12px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', padding: '2px 8px', borderRadius: '999px', fontWeight: 600 }}>
-                    {matchedSiteData.subgroup}
-                  </span>
                 </div>
               </div>
 
-              {/* 3 Cleanly Separated Info Blocks */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '12px',
-              }}>
-                {/* Block 1: Cases Tested (All 3 Factors) */}
-                <div style={{
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '12px 14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 650, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                    <Database size={14} style={{ color: isLow ? '#d97706' : '#008579' }} />
-                    Cases Tested &amp; Detection
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12.5px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ color: '#475569' }}>Age ({ageShort})</span>
-                      <strong style={{ color: '#0f172a' }}>{matchedAgeData?.n ?? '—'} cases · {ageAcc}%</strong>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ color: '#475569' }}>Gender ({patientGender})</span>
-                      <strong style={{ color: '#0f172a' }}>{matchedGenderData?.n ?? '—'} cases · {genderAcc}%</strong>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '4px', borderTop: '1px solid #f1f5f9' }}>
-                      <span style={{ color: '#475569' }}>Site ({patientSite})</span>
-                      <strong style={{ color: matchedSiteData.low_sample ? '#b45309' : '#0f172a' }}>
-                        {matchedSiteData.n} cases · {siteAcc}%
-                      </strong>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Block 2: What It Means */}
-                <div style={{
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '12px 14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 650, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                    <Info size={14} style={{ color: isLow ? '#d97706' : '#008579' }} />
-                    What It Means
-                  </div>
-                  <div style={{ fontSize: '13px', color: '#1e293b', lineHeight: 1.5 }}>
-                    {isLow ? (
-                      <>
-                        The AI was tested on very few real cases for <strong>{matchedSiteData.subgroup} (only {matchedSiteData.n} cases)</strong>. Because of this limited experience, an AI &quot;Benign&quot; result here is not guaranteed to be safe and could miss a cancer.
-                      </>
-                    ) : (
-                      <>
-                        All 3 patient factors are well tested ({ageShort}, {patientGender}, and {matchedSiteData.subgroup}).{isElderly ? ' Diagnostic performance is slightly lower in elderly patients (>65), so standard clinical vigilance is advised.' : ' The AI shows steady, reliable performance for this patient profile.'}
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {/* Block 3: What You Should Do */}
-                <div style={{
-                  background: isLow ? '#fff7ed' : '#f8fafc',
-                  border: isLow ? '1px solid #fed7aa' : '1px solid #cbd5e1',
-                  borderRadius: '8px',
-                  padding: '12px 14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: isLow ? '#9a3412' : '#0f172a', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                    <ClipboardCheck size={14} style={{ color: isLow ? '#ea580c' : '#16a34a' }} />
-                    What You Should Do
-                  </div>
-                  <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '13px', color: '#1e293b', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    {isLow ? (
-                      <>
-                        <li><strong>Do not trust a &quot;Benign&quot; score alone</strong> on {matchedSiteData.subgroup}.</li>
-                        <li><strong>Perform a thorough dermoscopic exam</strong> using your clinical judgment.</li>
-                        <li><strong>Order a biopsy</strong> if the lesion shows any atypical or suspicious features.</li>
-                      </>
-                    ) : isElderly ? (
-                      <>
-                        <li>Use as a supportive second opinion, with extra attention for patient age &gt;65.</li>
-                        <li>Perform your routine dermoscopic exam and biopsy any suspicious lesion.</li>
-                      </>
-                    ) : (
-                      <>
-                        <li>Safe to use as a supportive second opinion for this patient profile.</li>
-                        <li>Continue your standard dermoscopic and clinical examination.</li>
-                      </>
-                    )}
-                  </ul>
-                </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '12px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#334155', padding: '2px 8px', borderRadius: '999px', fontWeight: 500 }}>
+                  {ageShort}
+                </span>
+                <span style={{ fontSize: '12px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#334155', padding: '2px 8px', borderRadius: '999px', fontWeight: 500 }}>
+                  {patientGender}
+                </span>
+                <span style={{ fontSize: '12px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', padding: '2px 8px', borderRadius: '999px', fontWeight: 600 }}>
+                  {matchedSiteData.subgroup}
+                </span>
               </div>
             </div>
-          )
-        })()}
 
-        {/* Bottom Page Action */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          alignItems: 'center',
-          marginTop: '20px',
-          paddingTop: '16px',
-          borderTop: '1px solid #e2e8f0',
-        }}>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="button button--primary"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '14px',
-              fontWeight: 650,
-              padding: '9px 18px',
-              borderRadius: '8px',
-              background: '#008579',
-              color: '#ffffff',
-              border: 'none',
-              cursor: 'pointer',
-              boxShadow: '0 2px 4px rgba(0,133,121,0.2)',
-            }}
-            title="Export or print clinical guidance summary"
-          >
-            <FileDown size={16} />
-            Export Summary
-          </button>
+            {/* 3 Cleanly Separated Info Blocks */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: '12px',
+            }}>
+              {/* Block 1: Cases Tested (All 3 Factors) */}
+              <div style={{
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: '8px',
+                padding: '12px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 650, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  <Database size={14} style={{ color: isLow ? '#d97706' : '#008579' }} />
+                  Cases Tested &amp; Detection
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12.5px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ color: '#475569' }}>Age ({ageShort})</span>
+                    <strong style={{ color: '#0f172a' }}>{matchedAgeData?.n ?? '—'} cases · {ageAcc}%</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ color: '#475569' }}>Gender ({patientGender})</span>
+                    <strong style={{ color: '#0f172a' }}>{matchedGenderData?.n ?? '—'} cases · {genderAcc}%</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '4px', borderTop: '1px solid #f1f5f9' }}>
+                    <span style={{ color: '#475569' }}>Site ({patientSite})</span>
+                    <strong style={{ color: matchedSiteData.low_sample ? '#b45309' : '#0f172a' }}>
+                      {matchedSiteData.n} cases · {siteAcc}%
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Block 2: What It Means */}
+              <div style={{
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: '8px',
+                padding: '12px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 650, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  <Info size={14} style={{ color: isLow ? '#d97706' : '#008579' }} />
+                  What It Means
+                </div>
+                <div style={{ fontSize: '13px', color: '#1e293b', lineHeight: 1.5 }}>
+                  {isLow ? (
+                    <>
+                      The AI was tested on very few real cases for <strong>{matchedSiteData.subgroup} (only {matchedSiteData.n} cases)</strong>. Because of this limited experience, an AI &quot;Benign&quot; result here is not guaranteed to be safe and could miss a cancer.
+                    </>
+                  ) : (
+                    <>
+                      All 3 patient factors are well tested ({ageShort}, {patientGender}, and {matchedSiteData.subgroup}).{isElderly ? ' Diagnostic performance is slightly lower in elderly patients (>65), so standard clinical vigilance is advised.' : ' The AI shows steady, reliable performance for this patient profile.'}
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Block 3: What You Should Do */}
+              <div style={{
+                background: isLow ? '#fff7ed' : '#f8fafc',
+                border: isLow ? '1px solid #fed7aa' : '1px solid #cbd5e1',
+                borderRadius: '8px',
+                padding: '12px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: isLow ? '#9a3412' : '#0f172a', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  <ClipboardCheck size={14} style={{ color: isLow ? '#ea580c' : '#16a34a' }} />
+                  What You Should Do
+                </div>
+                <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '13px', color: '#1e293b', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  {isLow ? (
+                    <>
+                      <li><strong>Do not trust a &quot;Benign&quot; score alone</strong> on {matchedSiteData.subgroup}.</li>
+                      <li><strong>Perform a thorough dermoscopic exam</strong> using your clinical judgment.</li>
+                      <li><strong>Order a biopsy</strong> if the lesion shows any atypical or suspicious features.</li>
+                    </>
+                  ) : isElderly ? (
+                    <>
+                      <li>Use as a supportive second opinion, with extra attention for patient age &gt;65.</li>
+                      <li>Perform your routine dermoscopic exam and biopsy any suspicious lesion.</li>
+                    </>
+                  ) : (
+                    <>
+                      <li>Safe to use as a supportive second opinion for this patient profile.</li>
+                      <li>Continue your standard dermoscopic and clinical examination.</li>
+                    </>
+                  )}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
+
+      {/* 3. Short, Easy & Understandable Location Reliability Matrix */}
+      <div className="short-matrix-card" style={{
+        background: '#ffffff',
+        border: '1px solid #e2e8f0',
+        borderRadius: '10px',
+        padding: '18px 20px',
+        boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+        pageBreakInside: 'avoid',
+        breakInside: 'avoid',
+      }}>
+        <div style={{ marginBottom: '14px' }}>
+          <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 650, color: '#0f172a' }}>
+            Location Reliability Matrix (শরীরের স্থান অনুযায়ী AI নির্ভরযোগ্যতা)
+          </h4>
+          <p style={{ margin: '3px 0 0 0', fontSize: '12.5px', color: '#64748b' }}>
+            Quick overview for clinicians: Which body sites are well-tested and what clinical steps to take.
+          </p>
         </div>
+
+        <div className="table-responsive" style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+            <thead>
+              <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
+                <th style={{ padding: '10px 12px', color: '#334155', fontWeight: 650 }}>Body Location</th>
+                <th style={{ padding: '10px 12px', color: '#334155', fontWeight: 650 }}>AI Status (কী অবস্থা)</th>
+                <th style={{ padding: '10px 12px', color: '#334155', fontWeight: 650 }}>Reason (কেন এমন)</th>
+                <th style={{ padding: '10px 12px', color: '#334155', fontWeight: 650 }}>Doctor Action (কী করা উচিত)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {siteList.map((item) => {
+                const isSelected = item.subgroup.toLowerCase().includes(patientSite.toLowerCase())
+                const isLow = item.low_sample
+                return (
+                  <tr
+                    key={item.subgroup}
+                    style={{
+                      borderBottom: '1px solid #f1f5f9',
+                      background: isSelected ? '#f0fdfa' : 'transparent',
+                    }}
+                  >
+                    <td style={{ padding: '10px 12px', fontWeight: 600, color: '#1e293b' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span>{item.subgroup}</span>
+                        {isSelected && (
+                          <span style={{ fontSize: '10px', background: '#008579', color: '#ffffff', padding: '1px 6px', borderRadius: '4px', fontWeight: 600 }}>
+                            Selected
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td style={{ padding: '10px 12px' }}>
+                      {isLow ? (
+                        <span style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          background: '#fef3c7',
+                          color: '#b45309',
+                          padding: '3px 8px',
+                          borderRadius: '4px',
+                          fontWeight: 650,
+                          fontSize: '11px',
+                        }}>
+                          <AlertTriangle size={12} />
+                          Caution: Limited Data
+                        </span>
+                      ) : (
+                        <span style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          background: '#dcfce7',
+                          color: '#15803d',
+                          padding: '3px 8px',
+                          borderRadius: '4px',
+                          fontWeight: 650,
+                          fontSize: '11px',
+                        }}>
+                          <CheckCircle2 size={12} />
+                          High Reliability
+                        </span>
+                      )}
+                    </td>
+                    <td style={{ padding: '10px 12px', color: '#475569' }}>
+                      {isLow
+                        ? `Only ${item.n} cases tested (very few sample images)`
+                        : `Tested on ${item.n} patient cases (sufficient sample size)`}
+                    </td>
+                    <td style={{ padding: '10px 12px', color: isLow ? '#92400e' : '#1e293b', fontWeight: isLow ? 600 : 400 }}>
+                      {isLow
+                        ? 'Do NOT trust AI "Benign" score alone. Perform dermoscopy & biopsy.'
+                        : 'Safe to use as supportive decision advice alongside routine examination.'}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 4. Bottom Panel Actions (Themed Export Summary & Export CSV Buttons) */}
+      <div className="no-print" style={{
+        display: 'flex',
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        gap: '12px',
+        marginTop: '10px',
+        paddingTop: '16px',
+        borderTop: '1px solid #e2e8f0',
+        flexWrap: 'wrap',
+      }}>
+        <button
+          type="button"
+          onClick={exportCSV}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontSize: '13.5px',
+            fontWeight: 650,
+            padding: '9px 16px',
+            borderRadius: '8px',
+            background: '#f0fdfa',
+            color: '#0f766e',
+            border: '1.5px solid #008579',
+            cursor: 'pointer',
+            boxShadow: '0 1px 3px rgba(0,133,121,0.1)',
+            transition: 'all 0.15s ease',
+          }}
+          title="Download patient reliability data as CSV file"
+        >
+          <Download size={15} />
+          Export Patient Report (CSV)
+        </button>
+
+        <button
+          type="button"
+          onClick={() => window.print()}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontSize: '13.5px',
+            fontWeight: 650,
+            padding: '9px 18px',
+            borderRadius: '8px',
+            background: '#008579',
+            color: '#ffffff',
+            border: 'none',
+            cursor: 'pointer',
+            boxShadow: '0 2px 6px rgba(0,133,121,0.25)',
+            transition: 'all 0.15s ease',
+          }}
+          title="Export or print clinical guidance summary as clean PDF"
+        >
+          <FileDown size={16} />
+          Export Summary (Print / PDF)
+        </button>
       </div>
     </div>
   )
