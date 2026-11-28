@@ -528,27 +528,27 @@ export function SubgroupPerformancePanel() {
         background: '#ffffff',
         border: '1px solid #e2e8f0',
         borderRadius: '10px',
-        padding: '18px 20px',
+        padding: '20px 22px',
         boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
         pageBreakInside: 'avoid',
         breakInside: 'avoid',
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-          <UserCheck size={18} style={{ color: '#008579' }} />
-          <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 650, color: '#0f172a' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
+          <UserCheck size={20} style={{ color: '#008579' }} />
+          <h4 style={{ margin: 0, fontSize: '16.5px', fontWeight: 700, color: '#0f172a' }}>
             Quick Patient Check: Test Reliability for Your Patient
           </h4>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '14.5px', fontWeight: 650, color: '#1e293b', marginBottom: '7px' }}>
               Patient Age Cohort
             </label>
             <select
               value={patientAgeGroup}
               onChange={(e) => setPatientAgeGroup(e.target.value)}
-              style={{ width: '100%', height: '38px', borderRadius: '6px', border: '1px solid #cbd5e1', padding: '0 12px', fontSize: '13.5px', color: '#1e293b', background: '#ffffff' }}
+              style={{ width: '100%', height: '42px', borderRadius: '7px', border: '1px solid #cbd5e1', padding: '0 14px', fontSize: '14.5px', color: '#0f172a', background: '#ffffff', fontWeight: 500 }}
             >
               <option value="Young (< 40 Years)">&lt; 40 Years (Young)</option>
               <option value="Middle-aged (40–65 Years)">40–65 Years (Middle-aged)</option>
@@ -557,13 +557,13 @@ export function SubgroupPerformancePanel() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '14.5px', fontWeight: 650, color: '#1e293b', marginBottom: '7px' }}>
               Biological Sex
             </label>
             <select
               value={patientGender}
               onChange={(e) => setPatientGender(e.target.value)}
-              style={{ width: '100%', height: '38px', borderRadius: '6px', border: '1px solid #cbd5e1', padding: '0 12px', fontSize: '13.5px', color: '#1e293b', background: '#ffffff' }}
+              style={{ width: '100%', height: '42px', borderRadius: '7px', border: '1px solid #cbd5e1', padding: '0 14px', fontSize: '14.5px', color: '#0f172a', background: '#ffffff', fontWeight: 500 }}
             >
               <option value="Male">Male</option>
               <option value="Female">Female</option>
@@ -571,13 +571,13 @@ export function SubgroupPerformancePanel() {
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+            <label style={{ display: 'block', fontSize: '14.5px', fontWeight: 650, color: '#1e293b', marginBottom: '7px' }}>
               Lesion Anatomical Site
             </label>
             <select
               value={patientSite}
               onChange={(e) => setPatientSite(e.target.value)}
-              style={{ width: '100%', height: '38px', borderRadius: '6px', border: '1px solid #cbd5e1', padding: '0 12px', fontSize: '13.5px', color: '#1e293b', background: '#ffffff' }}
+              style={{ width: '100%', height: '42px', borderRadius: '7px', border: '1px solid #cbd5e1', padding: '0 14px', fontSize: '14.5px', color: '#0f172a', background: '#ffffff', fontWeight: 500 }}
             >
               <option value="Trunk">Trunk / Torso</option>
               <option value="Head / Neck / Face">Head / Neck / Face</option>
@@ -603,12 +603,12 @@ export function SubgroupPerformancePanel() {
           <div className="clinical-guidance-card" style={{
             background: isLow ? '#fffbeb' : '#f0fdf4',
             border: isLow ? '1px solid #fde68a' : '1px solid #bbf7d0',
-            borderLeft: isLow ? '4px solid #f59e0b' : '4px solid #16a34a',
+            borderLeft: isLow ? '5px solid #f59e0b' : '5px solid #16a34a',
             borderRadius: '10px',
-            padding: '18px',
+            padding: '20px 22px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '14px',
+            gap: '16px',
             pageBreakInside: 'avoid',
             breakInside: 'avoid',
           }}>
@@ -619,25 +619,25 @@ export function SubgroupPerformancePanel() {
               justifyContent: 'space-between',
               flexWrap: 'wrap',
               gap: '12px',
-              paddingBottom: '12px',
+              paddingBottom: '14px',
               borderBottom: isLow ? '1px solid #fde68a' : '1px solid #bbf7d0',
             }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
                 {isLow ? (
-                  <AlertTriangle size={20} style={{ color: '#d97706', flexShrink: 0, marginTop: '2px' }} />
+                  <AlertTriangle size={22} style={{ color: '#d97706', flexShrink: 0, marginTop: '2px' }} />
                 ) : (
-                  <CheckCircle2 size={20} style={{ color: '#16a34a', flexShrink: 0, marginTop: '2px' }} />
+                  <CheckCircle2 size={22} style={{ color: '#16a34a', flexShrink: 0, marginTop: '2px' }} />
                 )}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <strong style={{ fontSize: '14.5px', color: '#0f172a', lineHeight: 1.2 }}>
+                  <strong style={{ fontSize: '16.5px', color: '#0f172a', lineHeight: 1.25 }}>
                     Clinical Guidance
                   </strong>
                   <div>
                     <span style={{
                       display: 'inline-block',
-                      fontSize: '12px',
+                      fontSize: '13px',
                       fontWeight: 700,
-                      padding: '3px 10px',
+                      padding: '4px 12px',
                       borderRadius: '6px',
                       background: isLow ? '#fef3c7' : '#dcfce7',
                       color: isLow ? '#b45309' : '#15803d',
@@ -649,14 +649,14 @@ export function SubgroupPerformancePanel() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '12px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#334155', padding: '2px 8px', borderRadius: '999px', fontWeight: 500 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '13px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#334155', padding: '3px 10px', borderRadius: '999px', fontWeight: 600 }}>
                   {ageShort}
                 </span>
-                <span style={{ fontSize: '12px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#334155', padding: '2px 8px', borderRadius: '999px', fontWeight: 500 }}>
+                <span style={{ fontSize: '13px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#334155', padding: '3px 10px', borderRadius: '999px', fontWeight: 600 }}>
                   {patientGender}
                 </span>
-                <span style={{ fontSize: '12px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', padding: '2px 8px', borderRadius: '999px', fontWeight: 600 }}>
+                <span style={{ fontSize: '13px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#0f172a', padding: '3px 10px', borderRadius: '999px', fontWeight: 700 }}>
                   {matchedSiteData.subgroup}
                 </span>
               </div>
@@ -665,24 +665,24 @@ export function SubgroupPerformancePanel() {
             {/* 3 Cleanly Separated Info Blocks */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: '12px',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+              gap: '14px',
             }}>
               {/* Block 1: Cases Tested (All 3 Factors) */}
               <div style={{
                 background: '#ffffff',
                 border: '1px solid #e2e8f0',
                 borderRadius: '8px',
-                padding: '12px 14px',
+                padding: '14px 16px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '8px',
+                gap: '10px',
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 650, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                  <Database size={14} style={{ color: isLow ? '#d97706' : '#008579' }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  <Database size={16} style={{ color: isLow ? '#d97706' : '#008579' }} />
                   Cases Tested &amp; Detection
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12.5px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13.5px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ color: '#475569' }}>Age ({ageShort})</span>
                     <strong style={{ color: '#0f172a' }}>{matchedAgeData?.n ?? '—'} cases · {ageAcc}%</strong>
@@ -691,7 +691,7 @@ export function SubgroupPerformancePanel() {
                     <span style={{ color: '#475569' }}>Gender ({patientGender})</span>
                     <strong style={{ color: '#0f172a' }}>{matchedGenderData?.n ?? '—'} cases · {genderAcc}%</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '4px', borderTop: '1px solid #f1f5f9' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '6px', borderTop: '1px solid #f1f5f9' }}>
                     <span style={{ color: '#475569' }}>Site ({patientSite})</span>
                     <strong style={{ color: matchedSiteData.low_sample ? '#b45309' : '#0f172a' }}>
                       {matchedSiteData.n} cases · {siteAcc}%
@@ -705,16 +705,16 @@ export function SubgroupPerformancePanel() {
                 background: '#ffffff',
                 border: '1px solid #e2e8f0',
                 borderRadius: '8px',
-                padding: '12px 14px',
+                padding: '14px 16px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '6px',
+                gap: '8px',
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 650, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                  <Info size={14} style={{ color: isLow ? '#d97706' : '#008579' }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  <Info size={16} style={{ color: isLow ? '#d97706' : '#008579' }} />
                   What It Means
                 </div>
-                <div style={{ fontSize: '13px', color: '#1e293b', lineHeight: 1.5 }}>
+                <div style={{ fontSize: '14px', color: '#1e293b', lineHeight: 1.6 }}>
                   {isLow ? (
                     <>
                       The AI was tested on very few real cases for <strong>{matchedSiteData.subgroup} (only {matchedSiteData.n} cases)</strong>. Because of this limited experience, an AI &quot;Benign&quot; result here is not guaranteed to be safe and could miss a cancer.
@@ -732,16 +732,16 @@ export function SubgroupPerformancePanel() {
                 background: isLow ? '#fff7ed' : '#f8fafc',
                 border: isLow ? '1px solid #fed7aa' : '1px solid #cbd5e1',
                 borderRadius: '8px',
-                padding: '12px 14px',
+                padding: '14px 16px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '6px',
+                gap: '8px',
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: isLow ? '#9a3412' : '#0f172a', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                  <ClipboardCheck size={14} style={{ color: isLow ? '#ea580c' : '#16a34a' }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', fontWeight: 750, color: isLow ? '#9a3412' : '#0f172a', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                  <ClipboardCheck size={16} style={{ color: isLow ? '#ea580c' : '#16a34a' }} />
                   What You Should Do
                 </div>
-                <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '13px', color: '#1e293b', lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '14px', color: '#1e293b', lineHeight: 1.6, display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   {isLow ? (
                     <>
                       <li><strong>Do not trust a &quot;Benign&quot; score alone</strong> on {matchedSiteData.subgroup}.</li>
@@ -845,13 +845,13 @@ export function SubgroupPerformancePanel() {
         background: '#ffffff',
         border: '1px solid #e2e8f0',
         borderRadius: '10px',
-        padding: '18px 20px',
+        padding: '20px 22px',
         boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
         pageBreakInside: 'avoid',
         breakInside: 'avoid',
       }}>
-        <div style={{ marginBottom: '14px' }}>
-          <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 650, color: '#0f172a' }}>
+        <div style={{ marginBottom: '16px' }}>
+          <h4 style={{ margin: 0, fontSize: '16.5px', fontWeight: 700, color: '#0f172a' }}>
             Location Reliability Matrix
           </h4>
         </div>
@@ -862,13 +862,13 @@ export function SubgroupPerformancePanel() {
           WebkitOverflowScrolling: 'touch',
           paddingBottom: '4px',
         }}>
-          <table style={{ width: '100%', minWidth: '780px', borderCollapse: 'collapse', fontSize: '12.5px' }}>
+          <table style={{ width: '100%', minWidth: '780px', borderCollapse: 'collapse', fontSize: '13.5px' }}>
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
-                <th style={{ padding: '10px 12px', color: '#334155', fontWeight: 650 }}>Body Location</th>
-                <th style={{ padding: '10px 12px', color: '#334155', fontWeight: 650 }}>AI Status (কী অবস্থা)</th>
-                <th style={{ padding: '10px 12px', color: '#334155', fontWeight: 650 }}>Reason (কেন এমন)</th>
-                <th style={{ padding: '10px 12px', color: '#334155', fontWeight: 650 }}>Doctor Action (কী করা উচিত)</th>
+                <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>Body Location</th>
+                <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>AI Status (কী অবস্থা)</th>
+                <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>Reason (কেন এমন)</th>
+                <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>Doctor Action (কী করা উচিত)</th>
               </tr>
             </thead>
             <tbody>
@@ -883,55 +883,55 @@ export function SubgroupPerformancePanel() {
                       background: isSelected ? '#f0fdfa' : 'transparent',
                     }}
                   >
-                    <td style={{ padding: '10px 12px', fontWeight: 600, color: '#1e293b' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <td style={{ padding: '12px 14px', fontWeight: 650, color: '#0f172a' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span>{item.subgroup}</span>
                         {isSelected && (
-                          <span style={{ fontSize: '10px', background: '#008579', color: '#ffffff', padding: '1px 6px', borderRadius: '4px', fontWeight: 600 }}>
+                          <span style={{ fontSize: '11px', background: '#008579', color: '#ffffff', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
                             Selected
                           </span>
                         )}
                       </div>
                     </td>
-                    <td style={{ padding: '10px 12px' }}>
+                    <td style={{ padding: '12px 14px' }}>
                       {isLow ? (
                         <span style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '4px',
+                          gap: '5px',
                           background: '#fef3c7',
                           color: '#b45309',
-                          padding: '3px 8px',
-                          borderRadius: '4px',
-                          fontWeight: 650,
-                          fontSize: '11px',
+                          padding: '4px 10px',
+                          borderRadius: '5px',
+                          fontWeight: 700,
+                          fontSize: '12px',
                         }}>
-                          <AlertTriangle size={12} />
+                          <AlertTriangle size={13} />
                           Caution: Limited Data
                         </span>
                       ) : (
                         <span style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '4px',
+                          gap: '5px',
                           background: '#dcfce7',
                           color: '#15803d',
-                          padding: '3px 8px',
-                          borderRadius: '4px',
-                          fontWeight: 650,
-                          fontSize: '11px',
+                          padding: '4px 10px',
+                          borderRadius: '5px',
+                          fontWeight: 700,
+                          fontSize: '12px',
                         }}>
-                          <CheckCircle2 size={12} />
+                          <CheckCircle2 size={13} />
                           High Reliability
                         </span>
                       )}
                     </td>
-                    <td style={{ padding: '10px 12px', color: '#475569' }}>
+                    <td style={{ padding: '12px 14px', color: '#334155', lineHeight: 1.5 }}>
                       {isLow
                         ? `Only ${item.n} cases tested (very few sample images)`
                         : `Tested on ${item.n} patient cases (sufficient sample size)`}
                     </td>
-                    <td style={{ padding: '10px 12px', color: isLow ? '#92400e' : '#1e293b', fontWeight: isLow ? 600 : 400 }}>
+                    <td style={{ padding: '12px 14px', color: isLow ? '#92400e' : '#0f172a', fontWeight: isLow ? 650 : 500, lineHeight: 1.5 }}>
                       {isLow
                         ? 'Do NOT trust AI "Benign" score alone. Perform dermoscopy & biopsy.'
                         : 'Safe to use as supportive decision advice alongside routine examination.'}
@@ -948,9 +948,9 @@ export function SubgroupPerformancePanel() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'flex-start',
-          gap: '12px',
-          marginTop: '16px',
-          paddingTop: '14px',
+          gap: '14px',
+          marginTop: '18px',
+          paddingTop: '16px',
           borderTop: '1px solid #f1f5f9',
           flexWrap: 'wrap',
         }}>
@@ -961,9 +961,9 @@ export function SubgroupPerformancePanel() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '8px',
-              fontSize: '13px',
+              fontSize: '14px',
               fontWeight: 650,
-              padding: '8px 16px',
+              padding: '10px 18px',
               borderRadius: '8px',
               background: '#f0fdfa',
               color: '#0f766e',
@@ -974,7 +974,7 @@ export function SubgroupPerformancePanel() {
             }}
             title="Download patient reliability data as CSV file"
           >
-            <Download size={15} />
+            <Download size={16} />
             Export Patient Report (CSV)
           </button>
 
@@ -985,9 +985,9 @@ export function SubgroupPerformancePanel() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '8px',
-              fontSize: '13px',
+              fontSize: '14px',
               fontWeight: 650,
-              padding: '8px 18px',
+              padding: '10px 20px',
               borderRadius: '8px',
               background: '#008579',
               color: '#ffffff',
@@ -998,7 +998,7 @@ export function SubgroupPerformancePanel() {
             }}
             title="Export or print clinical guidance summary as clean PDF"
           >
-            <FileDown size={15} />
+            <FileDown size={16} />
             Export Summary (Print / PDF)
           </button>
         </div>
