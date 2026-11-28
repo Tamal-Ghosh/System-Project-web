@@ -147,7 +147,7 @@ export function ImageWorkspace({
                   alignItems: 'start',
                   width: '100%',
                 }}>
-                  {/* Left Column: Exact Image Processed by Model */}
+                  {/* Left Column: Image Controls & Preview */}
                   <div style={{
                     background: '#ffffff',
                     border: '1px solid #e2e8f0',
@@ -158,10 +158,6 @@ export function ImageWorkspace({
                     gap: '14px',
                     boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
                   }}>
-                    <h4 style={{ margin: 0, fontSize: '15.5px', fontWeight: 700, color: '#0f172a' }}>
-                      Exact Image Processed by Model
-                    </h4>
-
                     {/* Scale and Filter Button Group */}
                     <div style={{
                       display: 'flex',
