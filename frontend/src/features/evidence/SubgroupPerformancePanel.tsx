@@ -850,63 +850,10 @@ export function SubgroupPerformancePanel() {
         pageBreakInside: 'avoid',
         breakInside: 'avoid',
       }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: '14px',
-          flexWrap: 'wrap',
-          gap: '12px',
-        }}>
+        <div style={{ marginBottom: '14px' }}>
           <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 650, color: '#0f172a' }}>
             Location Reliability Matrix
           </h4>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }} className="no-print">
-            <button
-              type="button"
-              onClick={exportCSV}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '12.5px',
-                fontWeight: 650,
-                padding: '6px 14px',
-                borderRadius: '6px',
-                background: '#f0fdfa',
-                color: '#0f766e',
-                border: '1.5px solid #008579',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-              title="Download patient reliability data as CSV file"
-            >
-              <Download size={14} />
-              Export Patient Report (CSV)
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '12.5px',
-                fontWeight: 650,
-                padding: '6px 14px',
-                borderRadius: '6px',
-                background: '#008579',
-                color: '#ffffff',
-                border: 'none',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-              title="Export or print clinical guidance summary as clean PDF"
-            >
-              <FileDown size={14} />
-              Export Summary (Print / PDF)
-            </button>
-          </div>
         </div>
 
         <div style={{
@@ -995,66 +942,66 @@ export function SubgroupPerformancePanel() {
             </tbody>
           </table>
         </div>
-      </div>
 
-      {/* 4. Bottom Panel Actions (Themed Export Summary & Export CSV Buttons) */}
-      <div className="no-print" style={{
-        display: 'flex',
-        justifyContent: 'flex-end',
-        alignItems: 'center',
-        gap: '12px',
-        marginTop: '10px',
-        paddingTop: '16px',
-        borderTop: '1px solid #e2e8f0',
-        flexWrap: 'wrap',
-      }}>
-        <button
-          type="button"
-          onClick={exportCSV}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '13.5px',
-            fontWeight: 650,
-            padding: '9px 16px',
-            borderRadius: '8px',
-            background: '#f0fdfa',
-            color: '#0f766e',
-            border: '1.5px solid #008579',
-            cursor: 'pointer',
-            boxShadow: '0 1px 3px rgba(0,133,121,0.1)',
-            transition: 'all 0.15s ease',
-          }}
-          title="Download patient reliability data as CSV file"
-        >
-          <Download size={15} />
-          Export Patient Report (CSV)
-        </button>
+        {/* Buttons directly below the matrix table on the left side */}
+        <div className="no-print" style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-start',
+          gap: '12px',
+          marginTop: '16px',
+          paddingTop: '14px',
+          borderTop: '1px solid #f1f5f9',
+          flexWrap: 'wrap',
+        }}>
+          <button
+            type="button"
+            onClick={exportCSV}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontSize: '13px',
+              fontWeight: 650,
+              padding: '8px 16px',
+              borderRadius: '8px',
+              background: '#f0fdfa',
+              color: '#0f766e',
+              border: '1.5px solid #008579',
+              cursor: 'pointer',
+              boxShadow: '0 1px 3px rgba(0,133,121,0.08)',
+              transition: 'all 0.15s ease',
+            }}
+            title="Download patient reliability data as CSV file"
+          >
+            <Download size={15} />
+            Export Patient Report (CSV)
+          </button>
 
-        <button
-          type="button"
-          onClick={() => window.print()}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '13.5px',
-            fontWeight: 650,
-            padding: '9px 18px',
-            borderRadius: '8px',
-            background: '#008579',
-            color: '#ffffff',
-            border: 'none',
-            cursor: 'pointer',
-            boxShadow: '0 2px 6px rgba(0,133,121,0.25)',
-            transition: 'all 0.15s ease',
-          }}
-          title="Export or print clinical guidance summary as clean PDF"
-        >
-          <FileDown size={16} />
-          Export Summary (Print / PDF)
-        </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontSize: '13px',
+              fontWeight: 650,
+              padding: '8px 18px',
+              borderRadius: '8px',
+              background: '#008579',
+              color: '#ffffff',
+              border: 'none',
+              cursor: 'pointer',
+              boxShadow: '0 2px 6px rgba(0,133,121,0.2)',
+              transition: 'all 0.15s ease',
+            }}
+            title="Export or print clinical guidance summary as clean PDF"
+          >
+            <FileDown size={15} />
+            Export Summary (Print / PDF)
+          </button>
+        </div>
       </div>
     </div>
   )
