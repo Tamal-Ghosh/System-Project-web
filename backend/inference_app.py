@@ -395,6 +395,41 @@ def create_app(service_factory=None):
         except Exception as exc:
             raise HTTPException(422, str(exc)) from exc
 
+    @app.get('/api/v1/model/ood')
+    def ood_evidence():
+        return {
+            "method": "Multi-Criteria Optical & Energy OOD Detection",
+            "threshold": float(os.getenv("OOD_DETECTION_THRESHOLD", "0.58")),
+            "borderline_threshold": float(os.getenv("OOD_BORDERLINE_THRESHOLD", "0.35")),
+            "min_msp_threshold": 0.22,
+            "components": [
+                {
+                    "name": "Dermoscopic Domain",
+                    "weight": 0.35,
+                    "description": "Verifies biological skin chromophores (melanin, hemoglobin), contrast, and lack of synthetic/monochrome distortion.",
+                },
+                {
+                    "name": "Energy Novelty Score",
+                    "weight": 0.30,
+                    "description": "Free energy in logit space: distinguishes familiar lesion representations from outlier inputs.",
+                },
+                {
+                    "name": "Diagnostic Anchor (MSP)",
+                    "weight": 0.20,
+                    "description": "Ensures at least one primary lesion class is identified with sufficient confidence.",
+                },
+                {
+                    "name": "Ensemble Concordance",
+                    "weight": 0.15,
+                    "description": "Cross-fold agreement across independent checkpoints to prevent model hallucinations.",
+                },
+            ],
+            "actions": {
+                "in_distribution": "Standard clinical workflow; inputs match calibrated training standards.",
+                "borderline": "Caution: Mild domain shift or ambiguous features. Correlate with clinical exam.",
+                "out_of_distribution": "Case rejected for automated safety; direct clinical dermoscopy or biopsy required.",
+            },
+        }
     @app.get('/health/database')
     def database_health():
         result = check_database_connection()
