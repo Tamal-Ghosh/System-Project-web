@@ -33,6 +33,7 @@ from starlette.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse, JSONResponse
 from dermfm.preprocessing import MAX_BYTES, decode_image, encode_metadata
 from dermfm.calibration import get_calibration_evidence
+from dermfm.cancellation import OperationCancelled, cancellable_model
 from dermfm.loader import CLASSES
 from dermfm.explain import explain_analysis, xai_available
 from database import (
@@ -52,14 +53,21 @@ logger = logging.getLogger(__name__)
 
 # Asynchronous background job tracking and in-memory cache for XAI
 jobs: dict = {}
+job_inputs: dict = {}
+operation_events: dict = {}
 cache: dict = {}
 run_lock = asyncio.Lock()
 JOB_TTL = 3600
+
+def operation_event(job_id: str) -> threading.Event:
+    return operation_events.setdefault(job_id, threading.Event())
 
 def _cleanup_jobs():
     now = time.time()
     for key in [key for key, value in jobs.items() if now - value.get("created", 0) > JOB_TTL]:
         jobs.pop(key, None)
+        job_inputs.pop(key, None)
+        operation_events.pop(key, None)
 
 def _xai_cache_key(image_bytes: bytes, age: float, sex: str, site: str,
                    target_class: str | None, fold: int | None,
@@ -75,7 +83,13 @@ def _xai_cache_key(image_bytes: bytes, age: float, sex: str, site: str,
     digest.update(json.dumps(metadata, sort_keys=True).encode())
     return digest.hexdigest()
 
-def _run_xai_sync(service, decoded, age, sex, site, target_class, fold, n_steps, baseline, include_metadata, job_id):
+def _run_xai_sync(service, decoded, age, sex, site, target_class, fold, n_steps, baseline, include_metadata, job_id, method="attnlrp"):
+    if method == "attnlrp":
+        from dermfm.attnlrp import explain_attnlrp
+        return explain_attnlrp(service, decoded, age, sex, site, target_class, progress=lambda stage: jobs[job_id].update(stage=stage))
+    if method == "vit_cx":
+        from dermfm.vit_cx import explain_vit_cx
+        return explain_vit_cx(service, decoded, age, sex, site, target_class, progress=lambda stage: jobs[job_id].update(stage=stage))
     jobs[job_id]["stage"] = "integrated_gradients"
     return explain_analysis(service, decoded, age, sex, site,
                             target_class, fold, n_steps, baseline, include_metadata)
@@ -83,17 +97,18 @@ def _run_xai_sync(service, decoded, age, sex, site, target_class, fold, n_steps,
 async def _xai_worker(job_id: str, service, decoded, age: float, sex: str, site: str,
                       target_class: str | None, fold: int | None,
                       n_steps: int, baseline: str, include_metadata: bool, key: str,
-                      sessions=None, analysis_id=None, case_token=None):
+                      sessions=None, analysis_id=None, case_token=None, method: str = "attnlrp"):
     async with run_lock:
-        jobs[job_id].update(status="running", stage="integrated_gradients")
+        jobs[job_id].update(status="running", stage=method)
         try:
             loop = asyncio.get_running_loop()
-            result = await loop.run_in_executor(
-                None,
-                partial(_run_xai_sync, service, decoded, age, sex, site,
-                        target_class, fold, n_steps, baseline, include_metadata, job_id)
-            )
+            def _work():
+                with cancellable_model(service, operation_event(job_id)):
+                    return _run_xai_sync(service, decoded, age, sex, site,
+                                         target_class, fold, n_steps, baseline, include_metadata, job_id, method)
+            result = await loop.run_in_executor(None, _work)
             if isinstance(result, dict) and result.get("status") == "ok":
+                result["source_job_id"] = job_id
                 if sessions is not None and analysis_id:
                     sessions.attach_explanation(analysis_id, case_token, result)
                 cache[key] = result
@@ -102,9 +117,36 @@ async def _xai_worker(job_id: str, service, decoded, age: float, sex: str, site:
                 jobs[job_id].update(status="failed", stage="failed", error=result.get("reason", "unavailable"))
             else:
                 jobs[job_id].update(status="done", stage="done", result=result)
+        except OperationCancelled:
+            jobs[job_id].update(status="cancelled", stage="cancelled", error="Explanation cancelled.")
         except Exception as exc:
             logger.exception("XAI job %s failed", job_id)
             jobs[job_id].update(status="failed", stage="failed", error=str(exc))
+
+
+class CurrentEvaluationStart(BaseModel):
+    source_job_ids: list[UUID] = Field(min_length=1, max_length=5)
+    client_job_id: UUID
+    expected_model_version: str
+    expected_input_hash: str
+    target_class: str
+
+
+async def _current_evaluation_worker(job_id, service, context, sources):
+    async with run_lock:
+        jobs[job_id].update(status="running", stage="Starting current-image evaluation")
+        try:
+            def work():
+                from dermfm.current_xai_evaluation import evaluate_current
+                with cancellable_model(service, operation_event(job_id)):
+                    return evaluate_current(service, context, sources, lambda stage: jobs[job_id].update(stage=stage))
+            result = await asyncio.get_running_loop().run_in_executor(None, work)
+            jobs[job_id].update(status="done", stage="Complete", result=result)
+        except OperationCancelled:
+            jobs[job_id].update(status="cancelled", stage="Cancelled", error="Numerical evaluation cancelled.")
+        except Exception as exc:
+            logger.exception("Current-image XAI evaluation failed")
+            jobs[job_id].update(status="failed", stage="Failed", error=str(exc))
 
 
 class ScoreSnapshot(BaseModel):
@@ -381,12 +423,58 @@ def create_app(service_factory=None):
             status='ready' if service else 'unavailable',
             model_version=service.version if service else None,
             capabilities={
-                'xai': ['integrated_gradients', 'metadata_shapley'] if service and not getattr(service, 'requires_clinical', False) and xai_available() else [],
+                'xai': (
+                    ['attnlrp', 'vit_cx']
+                    if service and hasattr(service, 'predictor') and service.predictor.device.type == 'cpu' and getattr(service, 'calibration', None) is None
+                    else (['integrated_gradients', 'metadata_shapley'] if service and not getattr(service, 'requires_clinical', False) and xai_available() else [])
+                ),
                 'grad_cam': 'not_implemented',
                 'shap': 'not_implemented',
                 'attention': 'not_implemented',
             },
         )
+
+    @app.post('/api/v1/xai-evaluations', status_code=202)
+    async def start_current_evaluation(payload: CurrentEvaluationStart, bg: BackgroundTasks):
+        from dermfm.current_xai_evaluation import numerical
+        _cleanup_jobs()
+        service = getattr(app.state, 'service', None)
+        if service is None:
+            raise HTTPException(503, 'Model is not ready.')
+        if service.version != payload.expected_model_version:
+            raise HTTPException(409, 'The model changed. Run classification and XAI again.')
+        identifiers = [str(value) for value in payload.source_job_ids]
+        if len(set(identifiers)) != len(identifiers):
+            raise HTTPException(422, 'Duplicate source jobs.')
+        sources = []
+        for identifier in identifiers:
+            source = jobs.get(identifier, {})
+            if source.get('status') != 'done' or identifier not in job_inputs:
+                raise HTTPException(409, 'Run XAI for the current image first. The source job is incomplete or expired.')
+            answer = source.get('result', {})
+            if (answer.get('model_version'), answer.get('input_hash'), answer.get('target_class')) != (service.version, payload.expected_input_hash, payload.target_class):
+                raise HTTPException(409, 'The XAI result does not match this image, metadata or target.')
+            try:
+                numerical(answer)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            sources.append(answer)
+        if len({s['method'] for s in sources}) != len(sources):
+            raise HTTPException(422, 'Choose one completed result per method.')
+        identifier = str(payload.client_job_id)
+        if identifier in jobs:
+            raise HTTPException(409, 'Job identifier already exists.')
+        jobs[identifier] = dict(status='queued', stage='Waiting for model', created=time.time(), kind='current_evaluation')
+        bg.add_task(_current_evaluation_worker, identifier, service, job_inputs[identifiers[0]], sources)
+        return dict(job_id=identifier, status='queued')
+
+    @app.get('/api/v1/explanations/evaluation')
+    def explanation_evaluation():
+        service = getattr(app.state, 'service', None)
+        if service is None:
+            raise HTTPException(503, 'Model is not ready.')
+        return dict(status='unavailable', model_version=service.version,
+                    reason='Run XAI, then run numerical evaluation for the current image.')
 
     @app.post('/api/v1/assessments', status_code=201)
     async def create_assessment(assessment: DoctorAssessmentCreate):
@@ -606,7 +694,7 @@ def create_app(service_factory=None):
             encode_metadata(age, sex, site)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
-        if method != 'integrated_gradients':
+        if method not in ('attnlrp', 'vit_cx', 'integrated_gradients'):
             raise HTTPException(422, 'Unknown explanation method.')
         if target_class is not None and target_class not in CLASSES:
             raise HTTPException(422, 'Unknown target class.')
@@ -619,7 +707,7 @@ def create_app(service_factory=None):
         service = getattr(app.state, 'service', None)
         if service is None:
             raise HTTPException(503, 'Model unavailable. Complete the backend model setup.')
-        if getattr(service, 'requires_clinical', False):
+        if getattr(service, 'requires_clinical', False) and method not in ('attnlrp', 'vit_cx'):
             raise HTTPException(422, 'Explanation support for this DermFM configuration is not yet available.')
 
         try:
@@ -631,11 +719,12 @@ def create_app(service_factory=None):
         finally:
             await image.close()
 
-        key = _xai_cache_key(contents, age, sex, site, target_class, fold, n_steps, baseline, include_metadata)
+        key = f"{getattr(service, 'version', 'v')}:{method}:{_xai_cache_key(contents, age, sex, site, target_class, fold, n_steps, baseline, include_metadata)}"
         job_id = str(uuid.uuid4())
+        job_inputs[job_id] = dict(image=decoded, age=age, sex=sex, site=site)
 
         if key in cache:
-            cached_result = cache[key]
+            cached_result = dict(cache[key], source_job_id=job_id)
             if analysis_id is not None:
                 try:
                     await run_in_threadpool(case_sessions.attach_explanation,str(analysis_id),x_case_token,cached_result)
@@ -658,7 +747,7 @@ def create_app(service_factory=None):
             _xai_worker,
             job_id, service, decoded, age, sex, site,
             target_class, fold, n_steps, baseline, include_metadata, key,
-            case_sessions, str(analysis_id) if analysis_id is not None else None, x_case_token,
+            case_sessions, str(analysis_id) if analysis_id is not None else None, x_case_token, method,
         )
         return {"job_id": job_id, "status": "queued"}
 
