@@ -77,8 +77,21 @@ export function ImageAnalysisWorkspace() {
       isClassifying={isClassifying} hasStartedClassification={!!result} />
     {isClassifying && <p role="status">Running model analysis…</p>}
     {requestError && <p className="image-error" role="alert">{requestError}</p>}
-    {result && <div ref={resultsRef} className="classification-reveal-container"><AnalysisInspector hasImage={!!image} result={result} image={analysisImage} age={age} sex={sex} site={site} /></div>}
-    {image && <SegmentationPanel image={image} />}
-    {result && <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}><Link to="/reports/new" className="button button--primary"><FileText size={16} />Make Report</Link></div>}
+    {result && (() => {
+      const isOodResult = Boolean(result.ood?.is_ood || result.rejection?.reasons.includes('OUT_OF_DISTRIBUTION_ANOMALY'))
+      return (
+        <>
+          <div ref={resultsRef} className="classification-reveal-container">
+            <AnalysisInspector hasImage={!!image} result={result} image={analysisImage} age={age} sex={sex} site={site} />
+          </div>
+          {!isOodResult && image && <SegmentationPanel image={image} />}
+          {!isOodResult && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}>
+              <Link to="/reports/new" className="button button--primary"><FileText size={16} />Make Report</Link>
+            </div>
+          )}
+        </>
+      )
+    })()}
   </div>
 }
