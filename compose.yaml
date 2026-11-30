@@ -24,6 +24,8 @@ services:
       - ./backend/database.py:/app/database.py:ro
       - ./backend/medicine_catalog.py:/app/medicine_catalog.py:ro
       - ./backend/dermfm:/app/dermfm:ro
+      - ./backend/assistant:/app/assistant:ro
+      - ./backend/segmentation:/app/segmentation:ro
     # Loading the model is memory intensive. Avoid a reloader process in the
     # packaged local stack: source edits should be followed by a compose
     # restart, rather than terminating an active XAI request mid-calculation.

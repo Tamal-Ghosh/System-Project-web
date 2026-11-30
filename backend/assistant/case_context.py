@@ -34,7 +34,7 @@ def build_case_context(snapshot, explanation=None):
     if not isinstance(metadata, dict):
         raise InvalidCaseEvidence('Invalid metadata')
     context['metadata'] = {key: metadata[key] for key in ('age', 'sex', 'site') if key in metadata}
-    for field in ('calibration', 'decision_scores', 'decision_scores_basis', 'positive_categories', 'capabilities', 'unavailable', 'persistence'):
+    for field in ('calibration', 'decision_scores', 'decision_scores_basis', 'positive_categories', 'capabilities', 'unavailable', 'persistence', 'probable_next_step', 'clinical_next_step', 'assessment_status', 'rejection'):
         if field in snapshot:
             context[field] = deepcopy(snapshot[field])
     context['xai'] = None
