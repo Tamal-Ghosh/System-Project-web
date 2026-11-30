@@ -122,6 +122,27 @@ export interface ConformalPredictionResult {
   calibration_samples: number
 }
 
+export interface ProbableNextStepChecklist {
+  id: string
+  label: string
+  risk_weight: 'high' | 'medium'
+}
+
+export interface ProbableNextStep {
+  status: 'ready'
+  primary_action: string
+  action_label: string
+  triage_urgency: 'Urgent (2-Week Wait)' | 'Priority' | 'Routine' | 'Technical Re-acquisition'
+  clinical_rationale: string[]
+  required_clinical_checks: ProbableNextStepChecklist[]
+  guideline_citation: string
+  safety_net_advice: string
+  prefill_mapping: {
+    next_action: 'routine_follow_up' | 'dermatology_referral' | 'biopsy_consideration' | 'additional_assessment' | 'other'
+    triage: 'Routine' | 'Priority' | 'Urgent'
+  }
+}
+
 export interface ClassificationResult {
   analysis_id: string; model_version: string; leading_class: string
   scores: { label: string; score: number }[]
@@ -141,6 +162,8 @@ export interface ClassificationResult {
   assessment_status?: 'assessed' | 'unable_to_assess'
   rejection?: RejectionDetail
   conformal_prediction?: ConformalPredictionResult
+  probable_next_step?: ProbableNextStep
+  clinical_next_step?: ProbableNextStep
 }
 
 export type XaiMethod = 'all' | 'integrated_gradients' | 'attention_rollout' | 'grad_cam' | 'lrp' | 'shap'
