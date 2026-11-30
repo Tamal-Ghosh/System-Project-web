@@ -1,0 +1,266 @@
+/* Probable Next Step / Clinical Decision Support Styling */
+.probable-next-step-card {
+  margin-top: 20px;
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-line, #e2e8f0);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.next-step-header {
+  padding: 16px 20px;
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  border-bottom: 1px solid var(--color-line, #e2e8f0);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.next-step-title-area {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.next-step-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.next-step-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.next-step-eyebrow .accent-icon {
+  color: #3b82f6;
+}
+
+.triage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.triage-badge--urgent {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+
+.triage-badge--priority {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+
+.triage-badge--routine {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+.triage-badge--recheck {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #7dd3fc;
+}
+
+.next-step-title-area h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.next-step-apply-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.next-step-escalation-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 18px;
+  background: #fff1f2;
+  border-bottom: 1px solid #fecdd3;
+  color: #9f1239;
+  font-size: 13px;
+}
+
+.next-step-escalation-banner strong {
+  display: block;
+  font-size: 13px;
+  color: #881337;
+  margin-bottom: 2px;
+}
+
+.next-step-escalation-banner p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.next-step-body {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.next-step-section h4 {
+  margin: 0 0 8px 0;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569;
+}
+
+.next-step-rationale-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.next-step-rationale-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #1e293b;
+}
+
+.next-step-rationale-list .bullet-point {
+  color: #3b82f6;
+  font-weight: 700;
+}
+
+.checklist-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.checklist-subtext {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.next-step-checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.next-step-check-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line, #e2e8f0);
+  border-radius: 8px;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.next-step-check-item:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.next-step-check-item.is-checked {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.next-step-check-item.is-checked.is-high-risk {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.next-step-check-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: #2563eb;
+}
+
+.next-step-check-item.is-high-risk input[type="checkbox"] {
+  accent-color: #dc2626;
+}
+
+.check-label {
+  font-size: 12.5px;
+  color: #334155;
+  flex: 1;
+  line-height: 1.35;
+}
+
+.risk-weight-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #b91c1c;
+  background: #fee2e2;
+  padding: 2px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.next-step-footer {
+  padding: 12px 20px;
+  background: #f8fafc;
+  border-top: 1px solid var(--color-line, #e2e8f0);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.next-step-guideline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #334155;
+}
+
+.next-step-disclaimer {
+  font-style: italic;
+  font-size: 11.5px;
+}

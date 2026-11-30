@@ -360,8 +360,11 @@ def create_app(service_factory=None):
     def assistant_health():
         return storage_health(online_url) if online_url else {'status':'local','storage':'sqlite'}
 
-    from segmentation.routes import segmentation_router
-    app.include_router(segmentation_router())
+    try:
+        from segmentation.routes import segmentation_router
+        app.include_router(segmentation_router())
+    except Exception as exc:
+        logger.warning(f"Could not load segmentation router: {exc}")
     gate = threading.Lock()
     @app.get('/api/v1/model/reference', response_class=PlainTextResponse)
     def model_reference(version: str = Query(default='e55-multiscale-c769f025f83f3f0f', max_length=100)):
