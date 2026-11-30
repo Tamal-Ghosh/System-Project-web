@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .loader import CLASSES
+
 logger = logging.getLogger(__name__)
 
 MALIGNANT_CLASSES = ("BCC", "MAL_OTH", "MEL", "SCCKA")
@@ -58,14 +60,17 @@ def evaluate_rejection_policy(
 
     reasons = []
 
+    # 1. Out-of-Distribution check (when OOD module is active)
     ood_triggered = bool(ood_result and ood_result.get("is_ood"))
     if ood_triggered:
         reasons.append("OUT_OF_DISTRIBUTION_ANOMALY")
 
+    # 2. Image Quality (Blur / Sharpness) check
     blur_triggered = bool(image_quality and image_quality.get("blur_detected"))
     if blur_triggered:
         reasons.append("IMAGE_QUALITY_BLURRY")
 
+    # 3. Predictive uncertainty checks
     entropy_triggered = entropy > t["entropy"]
     if entropy_triggered:
         reasons.append("HIGH_PREDICTIVE_UNCERTAINTY")
@@ -78,6 +83,7 @@ def evaluate_rejection_policy(
     if agreement_triggered:
         reasons.append("ENSEMBLE_DISAGREEMENT")
 
+    # 4. Malignant Sensitivity Guardrail (MEL, BCC, SCCKA, MAL_OTH)
     malignant_elevated = (
         total_malignant_prob >= t["malignant"] or
         score_map.get("BCC", 0.0) >= 0.18 or
@@ -92,6 +98,7 @@ def evaluate_rejection_policy(
     is_rejected = len(reasons) > 0
     status = "unable_to_assess" if is_rejected else "assessed"
 
+    # Clinical action guidance
     if ood_triggered and malignant_guard_triggered:
         recommended_action = "urgent_biopsy_and_repeat_imaging"
         action_label = "Urgent Biopsy / Direct Clinical Dermoscopy (OOD Anomaly + Malignant Differential)"
