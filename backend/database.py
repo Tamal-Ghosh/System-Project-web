@@ -109,11 +109,19 @@ def create_doctor_assessment(payload: dict) -> dict:
                   suspected_diagnosis, differential_diagnoses, clinical_note,
                   next_action, reviewer_user_id, reviewer_name, created_at
     """
+    uncertainty_data = dict(payload["uncertainty"])
+    if payload.get("assessment_status"):
+        uncertainty_data["assessment_status"] = payload["assessment_status"]
+    if payload.get("doctor_override") is not None:
+        uncertainty_data["doctor_override"] = bool(payload["doctor_override"])
+    if payload.get("rejection_reasons"):
+        uncertainty_data["rejection_reasons"] = list(payload["rejection_reasons"])
+
     parameters = {
         **payload,
         "model_scores": Jsonb(payload["model_scores"]),
         "patient_metadata": Jsonb(payload["patient_metadata"]),
-        "uncertainty": Jsonb(payload["uncertainty"]),
+        "uncertainty": Jsonb(uncertainty_data),
         "ensemble": Jsonb(payload["ensemble"]),
     }
     cleanup_query = """
