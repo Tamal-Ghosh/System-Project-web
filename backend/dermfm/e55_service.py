@@ -12,6 +12,7 @@ from .metrics import summarize
 from .calibration import load_temperature_calibration
 from .preprocessing import assess_image_quality
 from .rejection import evaluate_rejection_policy
+from .conformal import evaluate_conformal_prediction
 
 
 class E55Service:
@@ -67,6 +68,7 @@ class E55Service:
         return dict(analysis_id=str(uuid.uuid4()), model_version=self.version,
             classes=list(CLASSES), leading_class=CLASSES[max(range(len(scores)), key=scores.__getitem__)],
             scores=scores_list,
+            conformal_prediction=evaluate_conformal_prediction(scores_list, coverage=0.95),
             assessment_status=rejection["status"], rejection=rejection,
             image_quality=quality,
             decision_scores=raw['decision_scores'], positive_categories=raw['positive_categories'],
