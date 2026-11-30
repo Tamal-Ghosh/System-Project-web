@@ -42,6 +42,7 @@ from dermfm.conformal import (
 )
 from dermfm.loader import CLASSES
 from dermfm.explain import explain_analysis, xai_available
+from dermfm.stability import analyze_stability
 from database import (
     DatabaseUnavailable,
     check_database_connection,
@@ -421,6 +422,7 @@ def create_app(service_factory=None):
             model_version=service.version if service else None,
             capabilities={
                 'xai': ['integrated_gradients', 'metadata_shapley'] if service and not getattr(service, 'requires_clinical', False) and xai_available() else [],
+                'stability': ['fast', 'ensemble'],
                 'grad_cam': 'not_implemented',
                 'shap': 'not_implemented',
                 'attention': 'not_implemented',
@@ -726,6 +728,43 @@ def create_app(service_factory=None):
         if not job:
             raise HTTPException(404, "Job not found")
         return job
+
+    @app.post('/api/v1/stability')
+    async def check_stability(
+        image: UploadFile = File(...),
+        age: float = Form(...),
+        sex: str = Form(...),
+        site: str = Form("unknown"),
+        mode: str = Form("fast"),
+    ):
+        try:
+            encode_metadata(age, sex, site)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        if mode not in ('fast', 'ensemble'):
+            raise HTTPException(422, 'Mode must be fast or ensemble.')
+        service = getattr(app.state, 'service', None)
+        if service is None:
+            raise HTTPException(503, 'Model unavailable. Complete the backend model setup.')
+        if not gate.acquire(blocking=False):
+            raise HTTPException(429, 'Another analysis is running. Try again shortly.')
+        try:
+            contents = await image.read(MAX_BYTES + 1)
+            try:
+                decoded = decode_image(contents)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from exc
+            try:
+                return await run_in_threadpool(analyze_stability, service, decoded, age, sex, site, mode)
+            except HTTPException:
+                raise
+            except Exception as exc:
+                logger.exception('Stability analysis failed')
+                raise HTTPException(503, 'Stability analysis failed; no result was produced.') from exc
+        finally:
+            await image.close()
+            gate.release()
+
     return app
 
 app = create_app()
