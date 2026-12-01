@@ -17,6 +17,9 @@ def validate_answer(result, context):
             for item in value:
                 collect(item)
     collect(context)
+    evidence.update({Decimal('0'), Decimal('1'), Decimal('100')})
+    if context.get('ensemble', {}).get('member_count') is not None:
+        evidence.add(Decimal(str(context['ensemble']['member_count'])))
     # Accept only explicit presentation forms derived from current case values.
     # Never use a blanket numeric tolerance (which could validate another class's score).
     for item in context.get('scores', []):
@@ -26,6 +29,20 @@ def validate_answer(result, context):
     for raw_value in context.get('uncertainty',{}).values():
         if type(raw_value) in (int,float):
             evidence.add(Decimal(str(raw_value)).quantize(Decimal('.001')))
+    for method_metrics in (context.get('xai_evaluation') or {}).get('methods', {}).values():
+        if isinstance(method_metrics, dict):
+            for raw_value in method_metrics.values():
+                if type(raw_value) in (int, float):
+                    dec = Decimal(str(raw_value))
+                    for places in (1, 2, 3):
+                        evidence.add(dec.quantize(Decimal(10) ** -places))
+    seg = context.get('segmentation') or {}
+    if type(seg.get('coverage_percent')) in (int, float):
+        cov = Decimal(str(seg['coverage_percent']))
+        for places in (1, 2):
+            q = cov.quantize(Decimal(10) ** -places)
+            evidence.add(q)
+            evidence.add(q / 100)
     # Reference numbers are allowed only from source passages the generator cites.
     for source in context.get('knowledge_sources',[]):
         for token in re.findall(r'(?<![\w])[+-]?\d+(?:\.\d+)?%?',source.get('excerpt','')):

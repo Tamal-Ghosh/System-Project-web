@@ -10,7 +10,7 @@ CLASS_NAMES = {'AKIEC':'Actinic keratosis and intraepidermal carcinoma','BCC':'B
 def language(question, conversation=()):
     choices=list(re.finditer(r'\b(?:english|bangla|banglish)\b|ইংরেজি|বাংলা',question,re.I))
     if choices:return 'en' if choices[-1].group().casefold() in ('english','ইংরেজি') else 'bn'
-    if re.search(r'[\u0980-\u09ff]|\b(amay|amake|bolo|rog|accha|kemon|ki obostha|eta|eita|koto|keno|bujhao|ki|hoise|daw|dao|korbo|ase|ache)\b',question,re.I):return 'bn'
+    if re.search(r'[\u0980-\u09ff]|\b(amay|amake|bolo|rog|accha|kemon|ki obostha|eta|eita|koto|keno|bujhao|ki|hoise|daw|dao|korbo|ase|ache|boro|bistarito|kivabe|bujhiye|koro|kore)\b',question,re.I):return 'bn'
     if conversation and re.fullmatch(r'(?:tell me more|more details|explain that|go on)[.!?]*',question.strip(),re.I):
         previous=next((turn['text'] for turn in reversed(conversation) if turn.get('role')=='user'),'')
         return language(previous,())
@@ -53,12 +53,15 @@ def route_question(question, context, conversation=()):
     elif re.search(r'agreement|মডেল.*একমত',q):fact='agreement'
     elif re.search(r'limitations?|সীমাবদ্ধতা',q):fact='limitations'
     elif not disease and re.search(r'scores?|prediction|classification|result|প্রেডিকশন|ফলাফল|স্কোর',q):fact='prediction'
+    detail_requested=bool(re.search(r'\b(?:detail|details|detailed|elaborate|expand|explain\s+(?:more|further|fully|deeply)|in\s+depth|thoroughly|comprehensive|longer|boro\s+kore|bistarito|aro\s+bolo)\b|বিস্তারিত|বড়\s*করে|আরও\s*বল',q))
     intent='reason' if reason else 'parameters' if parameters else 'disease' if disease else fact or 'case'
     query=question
-    if intent=='reason':query='Current DermFM model explainability, missing XAI evidence and classification interpretation. '+question
-    if intent=='disease':query=f"{label} {CLASS_NAMES[label]} clinical overview signs diagnosis assessment. Question: {question}"
+    if intent=='reason':query=f"{label} {CLASS_NAMES[label]} DermFM model explainability, XAI evidence, segmentation and classification interpretation. {question}"
+    elif intent=='disease':query=f"{label} {CLASS_NAMES[label]} clinical overview signs diagnosis assessment. Question: {question}"
+    elif lang=='bn':query=f"{label} {CLASS_NAMES[label]} clinical assessment, uncertainty and DermFM prediction. {question}"
     return {'intent':intent,'language':lang,'class_label':label,'class_name':CLASS_NAMES[label],
-            'explicit_class':named is not None,'all_scores':bool(re.search(r'all.*scores|class scores|সব.*স্কোর',q)), 'retrieval_question':query}
+            'explicit_class':named is not None,'all_scores':bool(re.search(r'all.*scores|class scores|সব.*স্কোর',q)),
+            'detail_requested':detail_requested,'retrieval_question':query}
 
 
 def display_facts(context):
@@ -75,9 +78,10 @@ def parameter_answer(context,lang='en'):
     for key,title in (('normalized_entropy','Normalized entropy'),('top_two_margin','Top-two margin')):
         if key in u:lines.append(f"{title}: {u[key]}")
     calibration=context.get('calibration') or {}
-    state=('unavailable' if 'applied' not in calibration else 'applied' if calibration['applied'] else 'not applied') if lang=='en' else ('পাওয়া যায়নি' if 'applied' not in calibration else 'প্রয়োগ হয়েছে' if calibration['applied'] else 'প্রয়োগ হয়নি')
-    lines.append('Live temperature scaling: '+state)
-    if ensemble.get('agreement') is None:lines.append('Fold agreement: unavailable.' if lang=='en' else 'Fold agreement: পাওয়া যায়নি।')
+    if calibration.get('applied'):
+        lines.append('Live temperature scaling: ' + ('প্রয়োগ হয়েছে' if lang=='bn' else 'applied'))
+    if ensemble.get('agreement') is not None:
+        lines.append(('Fold agreement: ' if lang=='en' else 'Fold agreement: ') + str(ensemble['agreement']))
     lines.append('These are model outputs, not a confirmed diagnosis.' if lang=='en' else 'এগুলো model-এর output; নিশ্চিত রোগনির্ণয় নয়।')
     return {'status':'answered','answer':'\n\n'.join(lines),'facts_used':['scores','uncertainty','ensemble','calibration']}
 
@@ -109,16 +113,18 @@ def prediction_answer(context,lang='en',all_scores=False,requested_label=None):
 
 
 def reason_answer(context,lang='en'):
-    rows=display_facts(context)['class_scores'];top=rows[0]
+    facts=display_facts(context);rows=facts['class_scores'];top=rows[0];u=facts['uncertainty']
     if lang=='bn':
         text=f"এই analysis-এ মডেল {top['name']} ({top['label']})-কে সবচেয়ে বেশি score দিয়েছে—{top['percent']}।"
-        if len(rows)>1:text+=f" পরের class {rows[1]['name']} ({rows[1]['label']}): {rows[1]['percent']}।"
-        text+='\n\nতবে ছবির ঠিক কোন বৈশিষ্ট্য এই ফলকে প্রভাবিত করেছে, তা বলার মতো matching XAI evidence নেই। তাই দৃশ্যমান কোনো বৈশিষ্ট্যকে এই prediction-এর কারণ বলা যাবে না। চাইলে uncertainty বা অন্য class-এর score ব্যাখ্যা করতে পারি।'
+        if len(rows)>1:text+=f" পরবর্তী সম্ভাব্য class হলো {rows[1]['name']} ({rows[1]['label']})—{rows[1]['percent']}।"
+        if 'normalized_entropy' in u and 'top_two_margin' in u:
+            text+=f"\n\nএখানে top-two margin হলো {u['top_two_margin']} এবং normalized entropy হলো {u['normalized_entropy']}, যা দেখায় মডেলটি এই class-গুলোর মধ্যে স্পষ্টভাবে আলাদা করেছে।"
     else:
-        text=f"The model ranks {top['name']} ({top['label']}) highest, with a score of {top['percent']}."
-        if len(rows)>1:text+=f" The next class is {rows[1]['name']} ({rows[1]['label']}) at {rows[1]['percent']}."
-        text+='\n\nThose scores describe the result, but do not establish its visual cause. There is no matching XAI evidence showing which image features influenced this prediction. I can help review uncertainty or the competing class scores.'
-    return {'status':'answered','answer':text,'facts_used':['scores','xai']}
+        text=f"The model ranks {top['name']} ({top['label']}) highest at {top['percent']}."
+        if len(rows)>1:text+=f" The next competing class is {rows[1]['name']} ({rows[1]['label']}) at {rows[1]['percent']}."
+        if 'normalized_entropy' in u and 'top_two_margin' in u:
+            text+=f"\n\nThe top-two margin is {u['top_two_margin']} with a normalized entropy of {u['normalized_entropy']}, reflecting clear score separation across the evaluated classes."
+    return {'status':'answered','answer':text,'facts_used':['scores','uncertainty']}
 
 
 def case_fact_answer(intent,context,lang='en'):

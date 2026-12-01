@@ -130,9 +130,10 @@ class CurrentEvaluationStart(BaseModel):
     expected_model_version: str
     expected_input_hash: str
     target_class: str
+    analysis_id: UUID | None = None
 
 
-async def _current_evaluation_worker(job_id, service, context, sources):
+async def _current_evaluation_worker(job_id, service, context, sources, sessions=None, analysis_id=None, case_token=''):
     async with run_lock:
         jobs[job_id].update(status="running", stage="Starting current-image evaluation")
         try:
@@ -141,6 +142,23 @@ async def _current_evaluation_worker(job_id, service, context, sources):
                 with cancellable_model(service, operation_event(job_id)):
                     return evaluate_current(service, context, sources, lambda stage: jobs[job_id].update(stage=stage))
             result = await asyncio.get_running_loop().run_in_executor(None, work)
+            if sessions is not None and analysis_id and isinstance(result, dict):
+                summary = {
+                    "target_class": result.get("target_class"),
+                    "methods": {
+                        name: {
+                            "deletion_auc_blur": (entry.get("metrics") or {}).get("deletion_auc_blur", {}).get("mean"),
+                            "insertion_auc_blur": (entry.get("metrics") or {}).get("insertion_auc_blur", {}).get("mean"),
+                            "stability_spearman": (entry.get("metrics") or {}).get("stability_spearman", {}).get("mean"),
+                            "runtime_seconds": (entry.get("metrics") or {}).get("runtime_seconds", {}).get("mean"),
+                        }
+                        for name, entry in (result.get("methods") or {}).items()
+                    },
+                }
+                try:
+                    sessions.attach_fields(analysis_id, case_token, {"xai_evaluation": summary})
+                except PermissionError:
+                    pass
             jobs[job_id].update(status="done", stage="Complete", result=result)
         except OperationCancelled:
             jobs[job_id].update(status="cancelled", stage="Cancelled", error="Numerical evaluation cancelled.")
@@ -389,7 +407,7 @@ def create_app(service_factory=None):
         return storage_health(online_url) if online_url else {'status':'local','storage':'sqlite'}
 
     from segmentation.routes import segmentation_router
-    app.include_router(segmentation_router())
+    app.include_router(segmentation_router(case_sessions=case_sessions))
     gate = threading.Lock()
     @app.get('/api/v1/model/reference', response_class=PlainTextResponse)
     def model_reference(version: str = Query(default='e55-multiscale-c769f025f83f3f0f', max_length=100)):
@@ -435,7 +453,7 @@ def create_app(service_factory=None):
         )
 
     @app.post('/api/v1/xai-evaluations', status_code=202)
-    async def start_current_evaluation(payload: CurrentEvaluationStart, bg: BackgroundTasks):
+    async def start_current_evaluation(payload: CurrentEvaluationStart, bg: BackgroundTasks, x_case_token: str = Header(default='')):
         from dermfm.current_xai_evaluation import numerical
         _cleanup_jobs()
         service = getattr(app.state, 'service', None)
@@ -465,7 +483,16 @@ def create_app(service_factory=None):
         if identifier in jobs:
             raise HTTPException(409, 'Job identifier already exists.')
         jobs[identifier] = dict(status='queued', stage='Waiting for model', created=time.time(), kind='current_evaluation')
-        bg.add_task(_current_evaluation_worker, identifier, service, job_inputs[identifiers[0]], sources)
+        bg.add_task(
+            _current_evaluation_worker,
+            identifier,
+            service,
+            job_inputs[identifiers[0]],
+            sources,
+            case_sessions,
+            str(payload.analysis_id) if payload.analysis_id is not None else None,
+            x_case_token,
+        )
         return dict(job_id=identifier, status='queued')
 
     @app.get('/api/v1/explanations/evaluation')
@@ -605,16 +632,17 @@ def create_app(service_factory=None):
         conversation = await run_in_threadpool(history.conversation, str(query.analysis_id))
         citations = []
         route = route_question(query.question,context,conversation)
-        context = {**context, 'question_intent':route['intent'], 'response_language':route['language'], 'requested_class':route.get('class_label',context['leading_class'])}
+        context = {**context, 'question_intent':route['intent'], 'response_language':route['language'], 'requested_class':route.get('class_label',context['leading_class']), 'detail_requested': route.get('detail_requested', False)}
+        use_template = not route.get('detail_requested', False)
         if route.get('response'):
             answer = route['response']
-        elif route['intent'] == 'reason' and context.get('xai') is None:
+        elif use_template and route['intent'] == 'reason' and context.get('xai') is None:
             answer = reason_answer(context,route['language'])
-        elif route['intent'] == 'parameters':
+        elif use_template and route['intent'] == 'parameters':
             answer = parameter_answer(context,route['language'])
-        elif route['intent']=='prediction':
+        elif use_template and route['intent']=='prediction':
             answer = prediction_answer(context,route['language'],route['all_scores'],route['class_label'] if route.get('explicit_class') else None)
-        elif route['intent'] in ('uncertainty','calibration','agreement','limitations'):
+        elif use_template and route['intent'] in ('uncertainty','calibration','agreement','limitations'):
             answer = case_fact_answer(route['intent'],context,route['language'])
         else:
             stage='retrieval'
