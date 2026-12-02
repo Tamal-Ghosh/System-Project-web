@@ -681,10 +681,12 @@ def create_app(service_factory=None):
                 logger.exception('Inference failed')
                 raise HTTPException(503, 'Classification failed; no result was produced.') from exc
         finally:
-            await image.close()
-            if clinical is not None:
-                await clinical.close()
-            gate.release()
+            try:
+                await image.close()
+                if clinical is not None:
+                    await clinical.close()
+            finally:
+                gate.release()
 
     @app.post('/api/v1/chat/query')
     async def chat_query(query: ChatQuery, x_case_token: str = Header(default='', max_length=128)):
@@ -882,8 +884,10 @@ def create_app(service_factory=None):
                 logger.exception('Stability analysis failed')
                 raise HTTPException(503, 'Stability analysis failed; no result was produced.') from exc
         finally:
-            await image.close()
-            gate.release()
+            try:
+                await image.close()
+            finally:
+                gate.release()
 
     return app
 

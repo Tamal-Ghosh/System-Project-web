@@ -37,7 +37,13 @@ def evaluate_probable_next_step(
     malignant_metrics = rejection.get("malignant_metrics", {})
     total_malignant_score = float(malignant_metrics.get("total_malignant_score", 0.0))
 
-    prediction_set = conformal.get("prediction_set", [leading_class])
+    raw_prediction_set = conformal.get("prediction_set", [leading_class])
+    prediction_set = [
+        item.get("label") or item.get("class") or item.get("name")
+        if isinstance(item, dict)
+        else str(item)
+        for item in raw_prediction_set
+    ]
     conformal_has_high_risk = any(c in HIGH_RISK_MALIGNANCIES for c in prediction_set)
     conformal_has_any_malignant = any(c in ALL_MALIGNANCIES for c in prediction_set)
 
