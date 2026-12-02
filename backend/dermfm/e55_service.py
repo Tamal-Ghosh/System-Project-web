@@ -51,11 +51,6 @@ class E55Service:
             raise ValueError('Calibrated input policy does not match this request')
         scores = calibration.apply(raw_scores).tolist() if calibration else raw_scores
         entropy, margin = summarize(scores)
-        digest = hashlib.sha256()
-        for value in (image, clinical):
-            tensor = self.predictor.transform(value.convert('RGB'))
-            digest.update(tensor.contiguous().numpy().tobytes())
-        digest.update(json.dumps({'age':age,'sex':sex,'site':site}, sort_keys=True).encode())
         scores_list = [dict(label=label,score=value) for label,value in zip(CLASSES,scores)]
         quality = assess_image_quality(image)
         rejection = evaluate_rejection_policy(
@@ -65,6 +60,8 @@ class E55Service:
             agreement=None,
             image_quality=quality,
         )
+        from .multiscale_explain import input_digest
+        input_hash = input_digest(self.predictor, image, age, sex, site, clinical)
         return dict(analysis_id=str(uuid.uuid4()), model_version=self.version,
             classes=list(CLASSES), leading_class=CLASSES[max(range(len(scores)), key=scores.__getitem__)],
             scores=scores_list,
@@ -77,11 +74,11 @@ class E55Service:
             uncalibrated_scores=([dict(label=label, score=float(value)) for label,value in zip(CLASSES,raw_scores)] if calibration else None),
             decision_scores_basis='uncalibrated_probabilities',
             ensemble=dict(member_count=5,agreement=None), metadata=dict(age=age,sex=sex,site=site),
-            input_policy='single_dermoscopic_duplicated' if duplicated else 'paired_dermoscopic_clinical', tta=True, input_hash=digest.hexdigest(),
+            input_policy='single_dermoscopic_duplicated' if duplicated else 'paired_dermoscopic_clinical', tta=True, input_hash=input_hash,
             elapsed_ms=round((time.perf_counter()-started)*1000), persistence='not_saved',
-            capabilities=dict(xai=[],grad_cam='not_implemented',shap='not_implemented',attention='not_validated'),
-            unavailable=['ensemble_agreement','xai','ood','clinical_next_step'],
+            capabilities=dict(xai=['attnlrp', 'vit_cx'] if duplicated and calibration is None and self.predictor.device.type == 'cpu' else [],grad_cam='not_implemented',shap='not_implemented',attention='not_validated'),
+            unavailable=['ensemble_agreement','ood','clinical_next_step'],
             limitations=(['Single-image duplication is an unvalidated adaptation of paired-image training.'] if duplicated else []) + ['Research model; clinical validity has not been established.',
                 ('Temperature scaling does not establish clinical validity.' if calibration else 'Raw class scores are not calibrated clinical disease risks.'),
                 'Threshold-mapped decision scores are not probabilities.',
-                'Explanation support is not yet available for this model configuration.'])
+                'Image attribution is available via AttnLRP and ViT-CX for single dermoscopic images.'])

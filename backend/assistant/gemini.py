@@ -21,20 +21,25 @@ class GeminiCaseGenerator:
         from assistant.conversation import language
         context={**context,'response_language':context.get('response_language') or language(question,conversation or [])}
         target_name='Bangla' if context['response_language']=='bn' else 'English'
+        detail_mode = bool(context.get('detail_requested'))
+        depth_rule = (
+            'The user explicitly asked for a detailed explanation: write 3 to 4 well-structured, informative paragraphs '
+            'synthesizing the leading and competing scores, uncertainty/calibration signals, any available xai/xai_evaluation '
+            '(such as AttnLRP, deletion_auc_blur, insertion_auc_blur, stability_spearman), any segmentation coverage, and '
+            'relevant clinical context from knowledge_sources without repeating earlier turns verbatim. '
+            if detail_mode else
+            'Match the length and depth to the user question: keep simple questions concise, and give structured clarity for analytical questions. '
+        )
         instruction = (
             f'Required response language for THIS turn: {target_name}. Write only in {target_name}, regardless of earlier turns or source language. '
-            'You are a clear, warm assistant helping a doctor review a research skin-lesion classifier. '
-            'Answer the actual question first, naturally and concisely. Expand only when asked for details. '
+            'You are a clear, knowledgeable assistant helping a clinician review a research skin-lesion classifier. '
+            + depth_rule +
             'Use current case facts for this case and supplied knowledge_sources for medical education. '
-            'Resolve this disease/it using requested_class and conversation. Do not dump all class scores '
-            'when the doctor asks about a disease. Keep evidence and limitations distinct. '
-            'Keep standard medical names/technical terms where helpful. Do not copy a previous answer unchanged. '
-            'For a request for more detail, expand only using supplied evidence; if already explained, '
-            'briefly acknowledge this and add a supported detail rather than repeating the paragraph. '
+            'Resolve this disease/it using requested_class and conversation. Keep evidence and limitations distinct. '
+            'Keep standard medical names/technical terms where helpful. Never copy or repeat a previous answer unchanged. '
             'For disease education explain what it is, typical presentation, and how it is assessed, '
             'only where supplied sources support that. General features were NOT detected in this image. '
-            'For prediction reasons explain the measured outputs first, then briefly state that visual '
-            'causes cannot be established without matching XAI. Do not paste the technical model card. '
+            'For prediction reasons explain the measured outputs first, then if xai is present summarize the XAI method, target_class, and any xai_evaluation metrics (deletion_auc_blur, insertion_auc_blur, stability_spearman) — and always translate those technical numbers into plain, doctor-friendly clinical meaning (for example, explain that a low deletion AUC means removing the highlighted lesion pixels sharply drops model confidence, a higher insertion AUC means restoring those pixels recovers confidence, and a high stability score means the highlighted region stays consistent under slight lighting or noise changes, rather than just listing raw numbers). If segmentation is present, cite its method and coverage_percent in plain clinical terms while keeping its research notice clear. NEVER mention missing, unavailable, or unapplied features (never say XAI is missing, segmentation is missing, fold agreement is unavailable, or temperature scaling is not applied unless the user explicitly asks about calibration or limitations). Explain smoothly using ONLY the evidence currently present. Do not paste the technical model card. '
             'Do not invent image findings, stage, causal metadata influence, urgency, treatment or dosage. '
             'You may discuss source-supported conditional assessment options; this is not a predicted action. '
             'Never infer biopsy need or clinical disease risk from a model score. calibration.applied is '
@@ -45,11 +50,7 @@ class GeminiCaseGenerator:
             'approved display forms; avoid long decimal dumps. Do not repeat a disclaimer in every paragraph. '
             'Cite using source_ids containing ONLY exact chunk_id values actually supporting your answer. '
             'Never invent URLs, reference numbers or source headings. No sources used means an empty list. '
-            'Examples: user=how are you -> a friendly brief reply, no medical references. '
-            'user=tell details about the prediction class -> explain requested_class, not all probabilities. '
-            'user=why this prediction and no XAI -> explain leading score and competing class if relevant, '
-            'then say the precise influential image features are unavailable; offer uncertainty review. '
-            'Use short plain-text paragraphs. Do not output Markdown asterisks, headings, links, internal policy text or a source document heading as the answer. '
+            'Use clear plain-text paragraphs. Do not output Markdown asterisks, headings, links, internal policy text or a source document heading as the answer. '
             'Return JSON only: {"status":"answered|unavailable|out_of_scope","answer":"text",'
             '"facts_used":["top-level case field"],"source_ids":["supporting chunk_id"]}.'
         )

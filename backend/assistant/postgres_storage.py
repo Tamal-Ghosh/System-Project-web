@@ -50,7 +50,7 @@ class PostgresChatHistory(ChatHistory):
 
 
 class PostgresCaseSessions:
-    def __init__(self,url,ttl=3600,capacity=100):self.url,self.ttl,self.capacity=url,ttl,capacity
+    def __init__(self,url,ttl=86400,capacity=100):self.url,self.ttl,self.capacity=url,ttl,capacity
 
     def register(self,snapshot):
         context=build_case_context(snapshot);token=secrets.token_urlsafe(32);now=time.time()
@@ -75,6 +75,13 @@ class PostgresCaseSessions:
             row=db.execute('SELECT token_hash,expires,context FROM assistant.case_sessions WHERE analysis_id=%s FOR UPDATE',(analysis_id,)).fetchone()
             if row is None or row[1]<=time.time() or not secrets.compare_digest(row[0],hashlib.sha256(token.encode()).hexdigest()):raise PermissionError('Case session unavailable')
             context=build_case_context(row[2],result)
+            db.execute('UPDATE assistant.case_sessions SET context=%s WHERE analysis_id=%s',(Jsonb(context),analysis_id))
+
+    def attach_fields(self,analysis_id,token,updates):
+        with connection(self.url) as db:
+            row=db.execute('SELECT token_hash,expires,context FROM assistant.case_sessions WHERE analysis_id=%s FOR UPDATE',(analysis_id,)).fetchone()
+            if row is None or row[1]<=time.time() or not secrets.compare_digest(row[0],hashlib.sha256(token.encode()).hexdigest()):raise PermissionError('Case session unavailable')
+            context={**row[2],**deepcopy(updates)}
             db.execute('UPDATE assistant.case_sessions SET context=%s WHERE analysis_id=%s',(Jsonb(context),analysis_id))
 
 
