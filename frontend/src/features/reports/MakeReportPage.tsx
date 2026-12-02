@@ -35,7 +35,18 @@ export function MakeReportPage() {
   const location = useLocation()
   const { reportId } = useParams<{ reportId: string }>()
   const isEditMode = Boolean(reportId)
-  const routeReport = (location.state as { report?: DoctorAssessment } | null)?.report
+  const locationState = location.state as {
+    report?: DoctorAssessment
+    prefill?: {
+      triage?: 'Routine' | 'Priority' | 'Urgent'
+      nextAction?: NextAction
+      abcdeFlags?: string[]
+      followUpPlan?: string
+      safetyNetAdvice?: string
+    }
+  } | null
+  const routeReport = locationState?.report
+  const prefill = locationState?.prefill
 
   const { result, patientName, patientId, age, sex, site, reportImageSnapshot } = useAnalysisSession()
   const [editingReport, setEditingReport] = useState<DoctorAssessment | null>(routeReport ?? null)
@@ -53,7 +64,7 @@ export function MakeReportPage() {
   const [symptoms, setSymptoms] = useState(initialDetails?.symptoms || '')
   const [relevantHistory, setRelevantHistory] = useState(initialDetails?.relevantHistory || '')
 
-  const [abcdeFlags, setAbcdeFlags] = useState<string[]>(initialDetails?.abcdeFlags ?? [])
+  const [abcdeFlags, setAbcdeFlags] = useState<string[]>(prefill?.abcdeFlags ?? initialDetails?.abcdeFlags ?? [])
   const [keyFindings, setKeyFindings] = useState(initialDetails?.keyFindings || '')
   const [observations, setObservations] = useState(
     initialDetails?.observations || (!initialDetails && routeReport?.clinical_note ? routeReport.clinical_note : '')
@@ -65,10 +76,10 @@ export function MakeReportPage() {
   const [confidence, setConfidence] = useState(routeReport?.confidence ?? 4)
   const [diagnosis, setDiagnosis] = useState(routeReport?.suspected_diagnosis || routeReport?.leading_class || result?.leading_class || '')
   const [differentials, setDifferentials] = useState(routeReport?.differential_diagnoses?.join(', ') || '')
-  const [triage, setTriage] = useState<'Routine' | 'Priority' | 'Urgent'>(initialDetails?.triage || 'Routine')
-  const [nextAction, setNextAction] = useState<NextAction>(routeReport?.next_action || 'routine_follow_up')
-  const [followUpPlan, setFollowUpPlan] = useState(initialDetails?.followUpPlan || '')
-  const [safetyNetAdvice, setSafetyNetAdvice] = useState(initialDetails?.safetyNetAdvice || clinicDefaults.defaultSafetyAdvice)
+  const [triage, setTriage] = useState<'Routine' | 'Priority' | 'Urgent'>(prefill?.triage || initialDetails?.triage || 'Routine')
+  const [nextAction, setNextAction] = useState<NextAction>(prefill?.nextAction || routeReport?.next_action || 'routine_follow_up')
+  const [followUpPlan, setFollowUpPlan] = useState(prefill?.followUpPlan || initialDetails?.followUpPlan || '')
+  const [safetyNetAdvice, setSafetyNetAdvice] = useState(prefill?.safetyNetAdvice || initialDetails?.safetyNetAdvice || clinicDefaults.defaultSafetyAdvice)
 
   const [aiEvidenceReview, setAiEvidenceReview] = useState(initialDetails?.aiEvidenceReview || '')
   const [reviewedBy, setReviewedBy] = useState(initialDetails?.reviewedBy || clinicDefaults.defaultClinician)

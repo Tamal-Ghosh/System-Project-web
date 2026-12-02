@@ -15,22 +15,36 @@ def segmentation_router(service=None, case_sessions=None):
         provider = os.environ.get('SEGMENTATION_PROVIDER', 'segformer_b2')
         if url:
             service = RemoteSegmentationService(url)
-        elif provider == 'segformer_b2':
-            from .segformer_b2 import SegFormerB2Service
-            service = SegFormerB2Service()
-        elif provider == 'grounded_sam2':
-            from .automatic import AutomaticSegmentationService
-            service = AutomaticSegmentationService()
-        elif provider == 'sam2':
-            from .sam2_service import SAM2Service
-            service = SAM2Service()
-        elif provider == 'nnunet':
-            service = NnUNetService()
-        elif provider == 'segformer':
-            from .segformer import SegFormerService
-            service = SegFormerService()
         else:
-            raise ValueError('Unsupported segmentation provider')
+            try:
+                if provider == 'segformer_b2':
+                    from .segformer_b2 import SegFormerB2Service
+                    service = SegFormerB2Service()
+                elif provider == 'grounded_sam2':
+                    from .automatic import AutomaticSegmentationService
+                    service = AutomaticSegmentationService()
+                elif provider == 'sam2':
+                    from .sam2_service import SAM2Service
+                    service = SAM2Service()
+                elif provider == 'nnunet':
+                    service = NnUNetService()
+                elif provider == 'segformer':
+                    from .segformer import SegFormerService
+                    service = SegFormerService()
+                else:
+                    raise ValueError('Unsupported segmentation provider')
+            except Exception as exc:
+                logger.warning("Segmentation service '%s' could not be loaded: %s", provider, exc)
+                class _UnavailableService:
+                    method = provider
+                    requires_prompt = False
+                    requires_image_type = False
+                    allows_unspecified_type = True
+                    def status(self):
+                        return {'status': 'unavailable', 'reason': f'Segmentation service unavailable: {exc}'}
+                    def predict(self, *args, **kwargs):
+                        raise SegmentationUnavailable(f'Segmentation service unavailable: {exc}')
+                service = _UnavailableService()
     router = APIRouter(prefix='/api/v1/segmentation', tags=['segmentation'])
 
     @router.get('/status')

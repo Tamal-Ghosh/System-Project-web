@@ -13,6 +13,10 @@ from .calibration import load_temperature_calibration
 from .preprocessing import assess_image_quality
 from .rejection import evaluate_rejection_policy
 from .conformal import evaluate_conformal_prediction
+try:
+    from clinical.next_step import evaluate_probable_next_step
+except ImportError:
+    evaluate_probable_next_step = None
 
 
 class E55Service:
@@ -62,12 +66,29 @@ class E55Service:
         )
         from .multiscale_explain import input_digest
         input_hash = input_digest(self.predictor, image, age, sex, site, clinical)
+        conformal = evaluate_conformal_prediction(scores_list, coverage=0.95)
+        winner = max(range(len(scores)), key=scores.__getitem__)
+        next_step = (
+            evaluate_probable_next_step(
+                leading_class=CLASSES[winner],
+                scores=scores_list,
+                rejection=rejection,
+                conformal_prediction=conformal,
+                image_quality=quality,
+                uncertainty=dict(normalized_entropy=entropy, top_two_margin=margin),
+                metadata=dict(age=age, sex=sex, site=site or 'unknown'),
+            )
+            if evaluate_probable_next_step is not None
+            else None
+        )
         return dict(analysis_id=str(uuid.uuid4()), model_version=self.version,
-            classes=list(CLASSES), leading_class=CLASSES[max(range(len(scores)), key=scores.__getitem__)],
+            classes=list(CLASSES), leading_class=CLASSES[winner],
             scores=scores_list,
-            conformal_prediction=evaluate_conformal_prediction(scores_list, coverage=0.95),
+            conformal_prediction=conformal,
             assessment_status=rejection["status"], rejection=rejection,
             image_quality=quality,
+            probable_next_step=next_step,
+            clinical_next_step=next_step,
             decision_scores=raw['decision_scores'], positive_categories=raw['positive_categories'],
             uncertainty=dict(normalized_entropy=entropy, top_two_margin=margin),
             calibration=(calibration.public_summary() if calibration else dict(applied=False, temperature=None, reason='No validated temperature artifact is configured for this exact model and input policy.')),
@@ -76,8 +97,8 @@ class E55Service:
             ensemble=dict(member_count=5,agreement=None), metadata=dict(age=age,sex=sex,site=site),
             input_policy='single_dermoscopic_duplicated' if duplicated else 'paired_dermoscopic_clinical', tta=True, input_hash=input_hash,
             elapsed_ms=round((time.perf_counter()-started)*1000), persistence='not_saved',
-            capabilities=dict(xai=['attnlrp', 'vit_cx'] if duplicated and calibration is None and self.predictor.device.type == 'cpu' else [],grad_cam='not_implemented',shap='not_implemented',attention='not_validated'),
-            unavailable=['ensemble_agreement','ood','clinical_next_step'],
+            capabilities=dict(xai=['attnlrp', 'vit_cx'] if duplicated and calibration is None and self.predictor.device.type == 'cpu' else [],grad_cam='not_implemented',shap='not_implemented',attention='not_validated',clinical_next_step='active'),
+            unavailable=['ensemble_agreement','ood'],
             limitations=(['Single-image duplication is an unvalidated adaptation of paired-image training.'] if duplicated else []) + ['Research model; clinical validity has not been established.',
                 ('Temperature scaling does not establish clinical validity.' if calibration else 'Raw class scores are not calibrated clinical disease risks.'),
                 'Threshold-mapped decision scores are not probabilities.',
