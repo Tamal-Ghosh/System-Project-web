@@ -25,6 +25,45 @@ class DatabaseUnavailable(RuntimeError):
     pass
 
 
+class AnalysisMismatch(ValueError):
+    pass
+
+
+def save_analysis_snapshot(result: dict) -> None:
+    """Store only server-produced inference results; never overwrite an ID."""
+    try:
+        with psycopg.connect(_database_url(), connect_timeout=8) as connection:
+            connection.execute(
+                "INSERT INTO public.analyses (id, model_version, input_hash, response_snapshot) VALUES (%s, %s, %s, %s)",
+                (result['analysis_id'], result['model_version'], result['input_hash'], Jsonb(result)),
+            )
+    except DatabaseUnavailable:
+        raise
+    except Exception as exc:
+        logger.warning('Analysis storage failed (%s)', type(exc).__name__)
+        raise DatabaseUnavailable('Analysis storage is unavailable') from exc
+
+
+def save_explanation_snapshot(analysis_id: str, explanation_id: str, result: dict) -> None:
+    """Attach explanation provenance only when its model and input match."""
+    evidence = {key: value for key, value in result.items() if key != 'image_map'}
+    try:
+        with psycopg.connect(_database_url(), connect_timeout=8) as connection:
+            row = connection.execute(
+                "INSERT INTO public.analysis_explanations (id, analysis_id, model_version, input_hash, evidence) "
+                "SELECT %s, id, model_version, input_hash, %s FROM public.analyses "
+                "WHERE id = %s AND model_version = %s AND input_hash = %s RETURNING id",
+                (explanation_id, Jsonb(evidence), analysis_id, result['model_version'], result['input_hash']),
+            ).fetchone()
+            if row is None:
+                raise AnalysisMismatch('Explanation does not match a saved analysis')
+    except (DatabaseUnavailable, AnalysisMismatch):
+        raise
+    except Exception as exc:
+        logger.warning('Explanation storage failed (%s)', type(exc).__name__)
+        raise DatabaseUnavailable('Explanation storage is unavailable') from exc
+
+
 def _database_url() -> str:
     if psycopg is None:
         raise DatabaseUnavailable("Database driver (psycopg) is not installed")
@@ -70,11 +109,19 @@ def create_doctor_assessment(payload: dict) -> dict:
                   suspected_diagnosis, differential_diagnoses, clinical_note,
                   next_action, reviewer_user_id, reviewer_name, created_at
     """
+    uncertainty_data = dict(payload["uncertainty"])
+    if payload.get("assessment_status"):
+        uncertainty_data["assessment_status"] = payload["assessment_status"]
+    if payload.get("doctor_override") is not None:
+        uncertainty_data["doctor_override"] = bool(payload["doctor_override"])
+    if payload.get("rejection_reasons"):
+        uncertainty_data["rejection_reasons"] = list(payload["rejection_reasons"])
+
     parameters = {
         **payload,
         "model_scores": Jsonb(payload["model_scores"]),
         "patient_metadata": Jsonb(payload["patient_metadata"]),
-        "uncertainty": Jsonb(payload["uncertainty"]),
+        "uncertainty": Jsonb(uncertainty_data),
         "ensemble": Jsonb(payload["ensemble"]),
     }
     cleanup_query = """

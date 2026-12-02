@@ -10,6 +10,9 @@ import uuid
 from .loader import CLASSES, SITES
 from .metrics import summarize
 from .calibration import load_temperature_calibration
+from .preprocessing import assess_image_quality
+from .rejection import evaluate_rejection_policy
+from .conformal import evaluate_conformal_prediction
 
 
 class E55Service:
@@ -53,9 +56,21 @@ class E55Service:
             tensor = self.predictor.transform(value.convert('RGB'))
             digest.update(tensor.contiguous().numpy().tobytes())
         digest.update(json.dumps({'age':age,'sex':sex,'site':site}, sort_keys=True).encode())
+        scores_list = [dict(label=label,score=value) for label,value in zip(CLASSES,scores)]
+        quality = assess_image_quality(image)
+        rejection = evaluate_rejection_policy(
+            scores=scores_list,
+            entropy=entropy,
+            margin=margin,
+            agreement=None,
+            image_quality=quality,
+        )
         return dict(analysis_id=str(uuid.uuid4()), model_version=self.version,
             classes=list(CLASSES), leading_class=CLASSES[max(range(len(scores)), key=scores.__getitem__)],
-            scores=[dict(label=label,score=value) for label,value in zip(CLASSES,scores)],
+            scores=scores_list,
+            conformal_prediction=evaluate_conformal_prediction(scores_list, coverage=0.95),
+            assessment_status=rejection["status"], rejection=rejection,
+            image_quality=quality,
             decision_scores=raw['decision_scores'], positive_categories=raw['positive_categories'],
             uncertainty=dict(normalized_entropy=entropy, top_two_margin=margin),
             calibration=(calibration.public_summary() if calibration else dict(applied=False, temperature=None, reason='No validated temperature artifact is configured for this exact model and input policy.')),
@@ -65,7 +80,7 @@ class E55Service:
             input_policy='single_dermoscopic_duplicated' if duplicated else 'paired_dermoscopic_clinical', tta=True, input_hash=digest.hexdigest(),
             elapsed_ms=round((time.perf_counter()-started)*1000), persistence='not_saved',
             capabilities=dict(xai=[],grad_cam='not_implemented',shap='not_implemented',attention='not_validated'),
-            unavailable=['ensemble_agreement','xai','ood','image_quality','clinical_next_step'],
+            unavailable=['ensemble_agreement','xai','ood','clinical_next_step'],
             limitations=(['Single-image duplication is an unvalidated adaptation of paired-image training.'] if duplicated else []) + ['Research model; clinical validity has not been established.',
                 ('Temperature scaling does not establish clinical validity.' if calibration else 'Raw class scores are not calibrated clinical disease risks.'),
                 'Threshold-mapped decision scores are not probabilities.',

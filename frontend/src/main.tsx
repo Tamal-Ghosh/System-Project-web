@@ -8,6 +8,7 @@ import { AuthProvider } from './features/auth/AuthContext'
 import { applyTheme, loadClinicSettings } from './services/settings'
 import './styles/index.css'
 import './styles/clinical.css'
+import './features/assistant/assistant.css'
 
 applyTheme(loadClinicSettings().theme)
 

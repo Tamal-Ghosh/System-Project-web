@@ -10,6 +10,7 @@ import { AnalysisPage } from '../features/analysis/AnalysisPage'
 import { MakeReportPage } from '../features/reports/MakeReportPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
 import { HelpPage } from '../features/help/HelpPage'
+import { EvidencePage } from '../features/evidence/EvidencePage'
 import { AuthPage } from '../features/auth/AuthPage'
 import { PublicOnlyRoute, RequireAuth } from '../features/auth/AuthGuards'
 
@@ -31,7 +32,7 @@ export const router = createHashRouter([
     { path: 'reports/new', element: <MakeReportPage /> },
     { path: 'reports/edit/:reportId', element: <MakeReportPage /> },
     { path: 'help', element: <HelpPage /> },
-    { path: 'evidence', element: <Navigate to="/analysis?module=validation" replace /> },
+    { path: 'evidence', element: <EvidencePage />, errorElement: <RouteError /> },
     { path: 'settings', element: <SettingsPage /> },
     { path: 'profile', element: <ProfilePage />, errorElement: <RouteError /> },
     { path: 'foundation', element: <Navigate to="/dashboard" replace /> },
