@@ -16,10 +16,13 @@ export async function segmentationStatus(signal: AbortSignal): Promise<Segmentat
   if (!response.ok) throw new Error('Segmentation status could not be checked.')
   return response.json()
 }
-export async function segmentLesion(image: Blob, signal: AbortSignal, prompt: { imageType?: 'clinical' | 'dermoscopic'; site: string }): Promise<SegmentationResult | SegmentationAbstention> {
+export async function segmentLesion(image: Blob, signal: AbortSignal, prompt: { imageType?: 'clinical' | 'dermoscopic'; site: string; analysisId?: string; assistantAccessToken?: string }): Promise<SegmentationResult | SegmentationAbstention> {
   const body = new FormData(); body.append('image', image, 'lesion.png')
   if (prompt.imageType) body.append('image_type', prompt.imageType); body.append('site', prompt.site)
-  const response = await fetch('/api/v1/segmentation', { method: 'POST', body, signal })
+  if (prompt.analysisId) body.append('analysis_id', prompt.analysisId)
+  const headers: Record<string, string> = {}
+  if (prompt.assistantAccessToken) headers['X-Case-Token'] = prompt.assistantAccessToken
+  const response = await fetch('/api/v1/segmentation', { method: 'POST', body, headers, signal })
   const data = await response.json()
   if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Segmentation failed.')
   if (['no_target', 'ambiguous'].includes(data.status) && typeof data.reason === 'string' && data.input_hash && data.width > 0 && data.height > 0) return data

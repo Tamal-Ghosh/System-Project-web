@@ -169,6 +169,7 @@ export interface ExplanationRequest {
   image: Blob; age: number; sex: string; site: string; targetClass?: string; fold?: number
   method?: XaiMethod
   baseline: 'blur' | 'zero'; nSteps: number; includeMetadata: boolean; signal: AbortSignal
+  analysisId?: string; assistantAccessToken?: string
 }
 export async function classify(image: Blob, age: number, sex: string, site: string, signal: AbortSignal, clinical?: Blob): Promise<ClassificationResult> {
   const body = new FormData()
@@ -197,8 +198,11 @@ export async function requestExplanation(
   body.append('baseline', request.baseline); body.append('include_metadata', String(request.includeMetadata))
   if (request.targetClass) body.append('target_class', request.targetClass)
   if (request.fold != null) body.append('fold', String(request.fold))
+  if (request.analysisId) body.append('analysis_id', request.analysisId)
 
-  const response = await fetch('/api/v1/explanations', { method: 'POST', body, signal: request.signal })
+  const headers: Record<string, string> = {}
+  if (request.assistantAccessToken) headers['X-Case-Token'] = request.assistantAccessToken
+  const response = await fetch('/api/v1/explanations', { method: 'POST', body, headers, signal: request.signal })
   const raw = await response.text()
   let data: any = null
   try { data = JSON.parse(raw) } catch { /* Include plain-text proxy errors */ }
@@ -242,20 +246,23 @@ export async function requestExplanation(
 }
 
 export async function requestCurrentXaiEvaluation(
-  input: { sourceJobIds: string[]; modelVersion: string; inputHash: string; target: string; signal: AbortSignal },
+  input: { sourceJobIds: string[]; modelVersion: string; inputHash: string; target: string; signal: AbortSignal; analysisId?: string; assistantAccessToken?: string },
   onStage: (stage: string) => void
 ): Promise<unknown> {
   const id = crypto.randomUUID()
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (input.assistantAccessToken) headers['X-Case-Token'] = input.assistantAccessToken
   const response = await fetch('/api/v1/xai-evaluations', {
     method: 'POST',
     signal: input.signal,
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({
       source_job_ids: input.sourceJobIds,
       client_job_id: id,
       expected_model_version: input.modelVersion,
       expected_input_hash: input.inputHash,
       target_class: input.target,
+      ...(input.analysisId ? { analysis_id: input.analysisId } : {}),
     }),
   })
   const start = await response.json()

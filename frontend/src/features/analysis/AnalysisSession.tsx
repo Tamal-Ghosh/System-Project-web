@@ -15,6 +15,9 @@ function useSessionState() {
   const [result, setResult] = useState<ClassificationResult | null>(null)
   const [analysisImage, setAnalysisImage] = useState<Blob | undefined>()
   const [reportImageSnapshot, setReportImageSnapshot] = useState<string | null>(null)
+  const [classificationStage, setClassificationStage] = useState<'idle' | 'preparing' | 'classifying'>('idle')
+  const [xaiStage, setXaiStage] = useState('')
+  const [hasXai, setHasXai] = useState(false)
   const [assistantCase, setAssistantCase] = useState<ClassificationResult | null>(null)
   const [assistantRestoring, setAssistantRestoring] = useState(false)
   const [assistantRestoreError, setAssistantRestoreError] = useState('')
@@ -34,13 +37,14 @@ function useSessionState() {
     previousInput.current = next
     inputVersion.current++
     assistantRestore.current?.abort()
-    setAssistantCase(null); setAssistantRestoreError(''); setAssistantRestoring(false); setResult(null); setAnalysisImage(undefined); setReportImageSnapshot(null)
+    setAssistantCase(null); setAssistantRestoreError(''); setAssistantRestoring(false); setResult(null); setAnalysisImage(undefined); setReportImageSnapshot(null); setClassificationStage('idle'); setXaiStage(''); setHasXai(false)
     forgetAssistantCase()
   }, [source.image, region, patientName, patientId, age, sex, site])
   useEffect(() => {
     if (!result) return
     inputVersion.current++
     assistantRestore.current?.abort(); setAssistantRestoring(false)
+    setHasXai(Boolean((result as { xai?: unknown }).xai))
     setAssistantCase(result); setAssistantRestoreError(''); rememberAssistantCase(result)
   }, [result])
   useEffect(() => {
@@ -54,7 +58,7 @@ function useSessionState() {
     }).finally(() => { if (!controller.signal.aborted) setAssistantRestoring(false) })
     return () => controller.abort()
   }, [restoreAttempt])
-  return { ...source, assistantCase, assistantRestoring, assistantRestoreError, retryAssistantRestore: () => setRestoreAttempt(value => value + 1), patientName, setPatientName, patientId, setPatientId, age, setAge, sex, setSex, site, setSite, result, setResult, analysisImage, setAnalysisImage, reportImageSnapshot, setReportImageSnapshot, tool, setTool, region, setRegion, history, setHistory, zoom, setZoom, view, setView }
+  return { ...source, assistantCase, assistantRestoring, assistantRestoreError, retryAssistantRestore: () => setRestoreAttempt(value => value + 1), patientName, setPatientName, patientId, setPatientId, age, setAge, sex, setSex, site, setSite, result, setResult, analysisImage, setAnalysisImage, reportImageSnapshot, setReportImageSnapshot, classificationStage, setClassificationStage, xaiStage, setXaiStage, hasXai, setHasXai, tool, setTool, region, setRegion, history, setHistory, zoom, setZoom, view, setView }
 }
 
 const AnalysisSessionContext = createContext<ReturnType<typeof useSessionState> | null>(null)

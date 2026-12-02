@@ -21,7 +21,7 @@ function createReportSnapshot(source: HTMLCanvasElement) {
 }
 
 export function ImageAnalysisWorkspace() {
-  const { image, loading, error, load, clear, region, patientName, setPatientName, patientId, setPatientId, age, setAge, sex, setSex, site, setSite, result, setResult, analysisImage, setAnalysisImage, setReportImageSnapshot } = useAnalysisSession()
+  const { image, loading, error, load, clear, region, patientName, setPatientName, patientId, setPatientId, age, setAge, sex, setSex, site, setSite, result, setResult, analysisImage, setAnalysisImage, setReportImageSnapshot, setClassificationStage } = useAnalysisSession()
   const [isClassifying, setIsClassifying] = useState(false)
   const [requestError, setRequestError] = useState('')
   const controller = useRef<AbortController | null>(null)
@@ -33,7 +33,7 @@ export function ImageAnalysisWorkspace() {
     prevInputsRef.current = { image, region, patientName, patientId, age, sex, site }
     if (!changed) return
     controller.current?.abort()
-    setRequestError(''); setIsClassifying(false)
+    setRequestError(''); setIsClassifying(false); setClassificationStage('idle')
     return () => controller.current?.abort()
   }, [image, region, patientName, patientId, age, sex, site, setResult, setReportImageSnapshot])
 
@@ -53,7 +53,7 @@ export function ImageAnalysisWorkspace() {
     const effectiveSite = site || 'unknown'
     const active = new AbortController()
     controller.current?.abort(); controller.current = active
-    setIsClassifying(true); setRequestError(''); setResult(null); setAnalysisImage(undefined)
+    setIsClassifying(true); setClassificationStage('preparing'); setRequestError(''); setResult(null); setAnalysisImage(undefined)
     try {
       const bounds = region ? regionBounds(region, image.width, image.height) : { x: 0, y: 0, width: image.width, height: image.height }
       const canvas = document.createElement('canvas')
@@ -63,6 +63,7 @@ export function ImageAnalysisWorkspace() {
       context.drawImage(image.element, bounds.x, bounds.y, bounds.width, bounds.height, 0, 0, canvas.width, canvas.height)
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not prepare image.')), 'image/png'))
       if (active.signal.aborted) return
+      setClassificationStage('classifying')
       const response = await classify(blob, effectiveAge, effectiveSex, effectiveSite, active.signal)
       if (active.signal.aborted) return
       setAnalysisImage(blob); setReportImageSnapshot(createReportSnapshot(canvas)); setResult(response)
@@ -70,7 +71,7 @@ export function ImageAnalysisWorkspace() {
     } catch (failure) {
       if (!active.signal.aborted) setRequestError(failure instanceof Error ? failure.message : 'Classification failed. Please retry.')
     } finally {
-      if (controller.current === active) setIsClassifying(false)
+      if (controller.current === active) { setIsClassifying(false); setClassificationStage('idle') }
     }
   }
 

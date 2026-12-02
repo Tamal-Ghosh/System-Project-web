@@ -8,7 +8,7 @@ import { segmentLesion, segmentationStatus } from '../../services/segmentation'
 import type { SegmentationStatus } from '../../services/segmentation'
 
 export function SegmentationPanel({ image }: { image: LocalImage }) {
-  const { site } = useAnalysisSession()
+  const { site, result } = useAnalysisSession()
   const [status, setStatus] = useState<SegmentationStatus | null>(null)
   const [expanded,setExpanded]=useState(true)
   const [busy, setBusy] = useState(false)
@@ -53,7 +53,7 @@ export function SegmentationPanel({ image }: { image: LocalImage }) {
       const input=document.createElement('canvas');input.width=image.width;input.height=image.height;input.getContext('2d')!.drawImage(image.element,0,0)
       const blob=await new Promise<Blob>((resolve,reject)=>input.toBlob(value=>value?resolve(value):reject(Error('Cannot prepare image.')),'image/png'))
       if(controller.signal.aborted)return
-      const response=await segmentLesion(blob,controller.signal,{site})
+      const response=await segmentLesion(blob,controller.signal,{site, analysisId: result?.analysis_id, assistantAccessToken: result?.assistant_access_token ?? undefined})
       if(controller.signal.aborted || current!==generation.current)return
       if(response.width!==image.width || response.height!==image.height)throw Error('Mask dimensions do not match the input image.')
       if(response.status!=='ok'){setMessage(response.reason);return}

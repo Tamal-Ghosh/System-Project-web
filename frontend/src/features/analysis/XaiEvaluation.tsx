@@ -59,9 +59,9 @@ function RoarKarChart({ roarKar, kind }: { roarKar: RoarKarData; kind: 'roar' | 
   </figure>
 }
 
-export function XaiEvaluation({ modelVersion, inputHash, target, sources, busy, onBusyChange }: {
+export function XaiEvaluation({ modelVersion, inputHash, target, sources, busy, onBusyChange, analysisId, assistantAccessToken }: {
   modelVersion: string; inputHash: string; target: string; sources: ExplanationResponse[];
-  busy: boolean; onBusyChange: (value: boolean) => void
+  busy: boolean; onBusyChange: (value: boolean) => void; analysisId?: string; assistantAccessToken?: string
 }) {
   const [data, setData] = useState<Benchmark | null>(null)
   const [error, setError] = useState('')
@@ -81,7 +81,7 @@ export function XaiEvaluation({ modelVersion, inputHash, target, sources, busy, 
     setData(null); setError(''); setRunning(true); setStage('Waiting for model'); onBusyChange(true)
     try {
       const value = await requestCurrentXaiEvaluation({ sourceJobIds: eligible.map(s => s.source_job_id!),
-        modelVersion, inputHash, target, signal: control.signal }, setStage) as Benchmark
+        modelVersion, inputHash, target, signal: control.signal, analysisId, assistantAccessToken }, setStage) as Benchmark
       if (control.signal.aborted) return
       if (value.model_version !== modelVersion || value.input_hash !== inputHash || value.target_class !== target || value.status !== 'complete') throw new Error('Numerical results do not match this image, metadata or target.')
       setData(value)

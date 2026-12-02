@@ -2,6 +2,7 @@ import { ClassificationSummary } from './ClassificationSummary'
 import { XaiEvaluation } from './XaiEvaluation'
 import type { ClassificationResult, ExplanationResponse } from '../../services/classification'
 import { evaluateConformalSet, requestExplanation } from '../../services/classification'
+import { useAnalysisSession } from './AnalysisSession'
 import { useEffect, useRef, useState } from 'react'
 import {
   BarChart3,
@@ -181,6 +182,7 @@ function XaiPanelCard({
 }
 
 export function AnalysisInspector({ hasImage, result, image, age, sex, site }: { hasImage: boolean; result?: ClassificationResult; image?: Blob; age?: string; sex?: string; site?: string }) {
+  const { setXaiStage, setHasXai } = useAnalysisSession()
   const [tab, setTab] = useState('Classification')
   const [explanation, setExplanation] = useState<ExplanationResponse | null>(null)
   const [busy, setBusy] = useState(false)
@@ -221,21 +223,23 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
   async function runExplanation() {
     if (!image || !result || busy || evaluationBusy) return
     const controller = new AbortController(); explanationController.current?.abort(); explanationController.current = controller
-    setBusy(true); setMessage(''); setExplanation(null); setStartedAt(Date.now()); setElapsed(0); setStage('queued')
+    setBusy(true); setMessage(''); setExplanation(null); setStartedAt(Date.now()); setElapsed(0); setStage('queued'); setXaiStage('queued')
     try {
       const methodsToRun: ('attnlrp' | 'vit_cx')[] = ['attnlrp']
       const collected: Record<string, ExplanationResponse> = {}
       let lastResponse: ExplanationResponse | null = null
       for (const m of methodsToRun) {
-        setStage(m)
+        setStage(m); setXaiStage(m)
         const res = await requestExplanation({
           image,
           age: age?.trim() ? Number(age) : result.metadata.age,
           sex: sex || result.metadata.sex || 'unknown',
           site: site || result.metadata.site || 'unknown',
           targetClass: target || result.leading_class, fold: Number(fold),
-          method: m, baseline, nSteps: Number(nSteps), includeMetadata: true, signal: controller.signal
-        }, (s) => setStage(s))
+          method: m, baseline, nSteps: Number(nSteps), includeMetadata: true, signal: controller.signal,
+          analysisId: result.analysis_id,
+          assistantAccessToken: result.assistant_access_token ?? undefined,
+        }, (s) => { setStage(s); setXaiStage(s) })
         if (res.status === 'unavailable') {
           setMessage(res.reason === 'busy' ? 'Explanation service is busy. Please try again.' : `Explanation unavailable: ${res.reason ?? 'unknown reason'}`)
           return
@@ -256,6 +260,7 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
       setFold(String(lastResponse?.fold ?? fold))
       const primary = collected.attnlrp || lastResponse
       if (primary?.status === 'ok' && primary.image_map?.data) {
+        setHasXai(true)
         try {
           localStorage.setItem(
             `xai_evidence_${result.analysis_id}`,
@@ -273,6 +278,7 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
     } finally {
       setBusy(false)
       setStage('')
+      setXaiStage('')
     }
   }
   return <section className="analysis-inspector" aria-label="Analysis results and evidence">
@@ -554,6 +560,8 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
             sources={Object.values(evaluationSources)}
             busy={busy}
             onBusyChange={setEvaluationBusy}
+            analysisId={result.analysis_id}
+            assistantAccessToken={result.assistant_access_token ?? undefined}
           />
         </>}
         <p className="inspector-disclosure"><Info size={15} />Attribution describes individual model fold behavior; it does not establish clinical correctness or ground-truth histology.</p>
