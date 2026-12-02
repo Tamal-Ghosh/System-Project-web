@@ -52,6 +52,7 @@ def route_question(question, context, conversation=()):
     elif re.search(r'calibrat|temperature scaling|ক্যালিব্রেশন',q):fact='calibration'
     elif re.search(r'agreement|মডেল.*একমত',q):fact='agreement'
     elif re.search(r'limitations?|সীমাবদ্ধতা',q):fact='limitations'
+    elif re.search(r'next step|probable next|what should i do|management|next action|recommendation|পদ্ধতি|পদক্ষেপ|পরবর্তী|করণীয়|করব|করবো',q):fact='next_step'
     elif not disease and re.search(r'scores?|prediction|classification|result|প্রেডিকশন|ফলাফল|স্কোর',q):fact='prediction'
     detail_requested=bool(re.search(r'\b(?:detail|details|detailed|elaborate|expand|explain\s+(?:more|further|fully|deeply)|in\s+depth|thoroughly|comprehensive|longer|boro\s+kore|bistarito|aro\s+bolo)\b|বিস্তারিত|বড়\s*করে|আরও\s*বল',q))
     intent='reason' if reason else 'parameters' if parameters else 'disease' if disease else fact or 'case'
@@ -146,5 +147,28 @@ def case_fact_answer(intent,context,lang='en'):
         ensemble=context.get('ensemble',{});agreement=ensemble.get('agreement')
         text=('Fold agreement is unavailable for this analysis. The ensemble result alone does not tell us whether all members agreed.' if lang=='en' else 'এই analysis-এর fold agreement পাওয়া যায়নি। শুধু ensemble result দেখে সব model একমত ছিল বলা যায় না।') if agreement is None else (f"Measured fold agreement: {agreement}." if lang=='en' else f"Measured fold agreement: {agreement}।")
         return {'status':'unavailable' if agreement is None else 'answered','answer':text,'facts_used':['ensemble']}
+    if intent=='next_step':
+        step = context.get('probable_next_step') or context.get('clinical_next_step')
+        if not step:
+            return {'status':'unavailable','answer':'Probable next step guidance is currently unavailable for this analysis.' if lang=='en' else 'এই analysis-এর জন্য পরবর্তী পদক্ষেপের পরামর্শ পাওয়া যায়নি।','facts_used':[]}
+        action = step.get('action_label', 'Clinical Review')
+        urgency = step.get('triage_urgency', 'Routine')
+        rationale = step.get('clinical_rationale', [])
+        citation = step.get('guideline_citation', '')
+        if lang=='bn':
+            lines = [f"সম্ভাব্য পরবর্তী পদক্ষেপ: {action}", f"জরুরিতা (Triage): {urgency}"]
+            if rationale:
+                lines.append("\nক্লিনিক্যাল কারণ:\n" + "\n".join(f"• {r}" for r in rationale))
+            if citation:
+                lines.append(f"\nরেফারেন্স: {citation}")
+            lines.append("\nএটি ক্লিনিক্যাল সিদ্ধান্ত গ্রহণের সহায়ক গাইডলাইন; চূড়ান্ত রায় চিকিৎসকের।")
+        else:
+            lines = [f"Recommended Next Action: {action}", f"Triage Urgency: {urgency}"]
+            if rationale:
+                lines.append("\nClinical Rationale:\n" + "\n".join(f"• {r}" for r in rationale))
+            if citation:
+                lines.append(f"\nGuideline: {citation}")
+            lines.append("\nThis is decision support guidance; it does not replace physician assessment.")
+        return {'status':'answered','answer':'\n'.join(lines),'facts_used':['probable_next_step']}
     return {'status':'answered' if context.get('limitations') else 'unavailable',
             'answer':'\n'.join(context.get('limitations',[])) or ('No recorded limitations were supplied.' if lang=='en' else 'Recorded limitations পাওয়া যায়নি।'),'facts_used':['limitations']}

@@ -1,5 +1,6 @@
 import { ClassificationSummary } from './ClassificationSummary'
 import { XaiEvaluation } from './XaiEvaluation'
+import { ProbableNextStepCard } from './ProbableNextStepCard'
 import type { ClassificationResult, ExplanationResponse } from '../../services/classification'
 import { evaluateConformalSet, requestExplanation } from '../../services/classification'
 import { useAnalysisSession } from './AnalysisSession'
@@ -289,7 +290,12 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
     <div id="inspector-content" className="inspector-content" aria-label={tab}>
       {tab === 'Classification' && <>
         <div className="inspector-section-heading"><div className="eyebrow">Prediction review</div><h2>Classification</h2><p>Review the leading result, then explore alternatives.</p></div>
-        {result ? <ClassificationSummary key={result.analysis_id} result={result} /> : <><Unavailable icon={BarChart3} title="No classification yet" text={hasImage ? 'Your image is ready for review. Model inference will appear here once the backend is connected.' : 'Add an image on the left to prepare an analysis.'} />
+        {result ? (
+          <>
+            <ClassificationSummary key={result.analysis_id} result={result} />
+            <ProbableNextStepCard result={result} />
+          </>
+        ) : <><Unavailable icon={BarChart3} title="No classification yet" text={hasImage ? 'Your image is ready for review. Model inference will appear here once the backend is connected.' : 'Add an image on the left to prepare an analysis.'} />
         <div className="inspector-provenance"><div><span>Model</span><strong>Not connected</strong></div><div><span>Result</span><strong>Not available</strong></div></div></>}
         {!result && <p className="inspector-disclosure"><Info size={15} />Class scores are model outputs, not a confirmed diagnosis.</p>}
       </>}

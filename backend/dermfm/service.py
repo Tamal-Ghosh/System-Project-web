@@ -21,6 +21,10 @@ try:
     from .ood import evaluate_ood
 except ImportError:
     evaluate_ood = None
+try:
+    from clinical.next_step import evaluate_probable_next_step
+except ImportError:
+    evaluate_probable_next_step = None
 
 @dataclass(frozen=True)
 class Settings:
@@ -104,12 +108,28 @@ class InferenceService:
             image_quality=quality,
             ood_result=ood_result,
         )
+        conformal = (evaluate_conformal_prediction(scores_list, coverage=0.95) if evaluate_conformal_prediction is not None else None)
+        next_step = (
+            evaluate_probable_next_step(
+                leading_class=CLASSES[winner],
+                scores=scores_list,
+                rejection=rejection,
+                conformal_prediction=conformal,
+                image_quality=quality,
+                uncertainty=dict(normalized_entropy=entropy, top_two_margin=margin),
+                metadata=dict(age=age, sex=sex, site=site or 'unknown'),
+            )
+            if evaluate_probable_next_step is not None
+            else None
+        )
         return dict(analysis_id=str(uuid.uuid4()), model_version=self.version, classes=list(CLASSES),
             leading_class=CLASSES[winner], scores=scores_list,
-            conformal_prediction=(evaluate_conformal_prediction(scores_list, coverage=0.95) if evaluate_conformal_prediction is not None else None),
+            conformal_prediction=conformal,
             assessment_status=rejection["status"], rejection=rejection,
             image_quality=quality,
             ood=ood_result,
+            probable_next_step=next_step,
+            clinical_next_step=next_step,
             uncertainty=dict(normalized_entropy=entropy, top_two_margin=margin),
             calibration=(self.calibration.public_summary() if self.calibration else {
                 'applied': False, 'temperature': None,
@@ -125,7 +145,7 @@ class InferenceService:
             limitations=['Single-image adaptation has not been validated against paired-view training.'] +
                 ([] if self.calibration else ['Class scores are not calibrated clinical risk.']) +
                 (['Body site was encoded as unknown.'] if site in ('unknown', '', None) else []),
-            unavailable=['clinical_next_step'],
+            unavailable=[],
             capabilities=dict(xai=['integrated_gradients', 'metadata_shapley'],
-                ood='active', image_quality='active',
+                ood='active', image_quality='active', clinical_next_step='active',
                 grad_cam='not_implemented', shap='not_implemented', attention='not_implemented'), persistence='not_saved')
