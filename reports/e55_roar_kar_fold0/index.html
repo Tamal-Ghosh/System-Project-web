@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>E55 ROAR &amp; KAR Faithfulness Report (Fold 0)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem auto; max-width: 1100px; color: #0f172a; background: #f8fafc; padding: 0 1rem; }
+    h1 { margin-bottom: 0.25rem; }
+    .meta { color: #475569; margin-bottom: 1.5rem; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1rem; }
+    .card h3 { margin: 0 0 0.4rem; font-size: 0.9rem; color: #475569; }
+    .card .val { font-size: 1.5rem; font-weight: 700; color: #0f766e; }
+    .curves { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1rem; }
+    .panel img { width: 100%; height: auto; border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; }
+    th, td { padding: 0.65rem 0.85rem; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 0.92rem; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .good { color: #0f766e; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>E55 Paired-Image ROAR &amp; KAR Faithfulness Report</h1>
+  <div class="meta">Fold 0 &middot; Train: 4,192 pairs &middot; Test: 1,048 pairs &middot; Method: E55 Integrated Gradients vs Random Baseline</div>
+
+  <div class="cards">
+    <div class="card"><h3>KAR AUC (Higher is Better)</h3><div class="val">IG: 0.5629</div><div>Random: 0.5295 (+0.0334)</div></div>
+    <div class="card"><h3>ROAR AUC (Lower is Better)</h3><div class="val">IG: 0.5602</div><div>Random: 0.5624 (-0.0022)</div></div>
+    <div class="card"><h3>Peak KAR Advantage (50%)</h3><div class="val">60.69% vs 49.05%</div><div>+11.64% over Random</div></div>
+  </div>
+
+  <div class="curves">
+    <div class="panel"><h3>ROAR Curve (RemOve And Retrain)</h3><img src="roar_curve.png" alt="ROAR Curve" /></div>
+    <div class="panel"><h3>KAR Curve (Keep And Retrain)</h3><img src="kar_curve.png" alt="KAR Curve" /></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Mode</th><th>Fraction</th><th>IG Accuracy</th><th>Random Accuracy</th><th>IG Balanced Acc</th><th>Random Balanced Acc</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>ROAR</td><td>0.0</td><td>0.6384</td><td>0.6384</td><td>0.2794</td><td>0.2794</td></tr>
+      <tr><td>ROAR</td><td>0.1</td><td>0.6288</td><td>0.6145</td><td>0.2581</td><td>0.2290</td></tr>
+      <tr><td>ROAR</td><td>0.3</td><td class="good">0.6050</td><td>0.6546</td><td>0.2037</td><td>0.2880</td></tr>
+      <tr><td>ROAR</td><td>0.5</td><td>0.6269</td><td>0.6231</td><td>0.2464</td><td>0.2957</td></tr>
+      <tr><td>ROAR</td><td>0.7</td><td>0.6107</td><td>0.6078</td><td>0.2076</td><td>0.2108</td></tr>
+      <tr><td>ROAR</td><td>0.9</td><td>0.6546</td><td>0.6116</td><td>0.2811</td><td>0.2246</td></tr>
+      <tr><td>KAR</td><td>0.0</td><td>0.6221</td><td>0.6221</td><td>0.2387</td><td>0.2387</td></tr>
+      <tr><td>KAR</td><td>0.1</td><td>0.5324</td><td>0.5353</td><td>0.1500</td><td>0.1463</td></tr>
+      <tr><td>KAR</td><td>0.3</td><td class="good">0.6307</td><td>0.6116</td><td class="good">0.2458</td><td>0.2368</td></tr>
+      <tr><td>KAR</td><td>0.5</td><td class="good">0.6069</td><td>0.4905</td><td class="good">0.2134</td><td>0.1783</td></tr>
+      <tr><td>KAR</td><td>0.7</td><td class="good">0.6460</td><td>0.5992</td><td class="good">0.2702</td><td>0.2215</td></tr>
+      <tr><td>KAR</td><td>0.9</td><td>0.7519</td><td>0.7786</td><td class="good">0.5253</td><td>0.5142</td></tr>
+    </tbody>
+  </table>
+</body>
+</html>

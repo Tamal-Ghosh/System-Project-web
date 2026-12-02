@@ -140,7 +140,8 @@ button:disabled { opacity: 1; color: #718398; background: #edf2f6; border-color:
 .xai-preview { position: relative; width: min(100%, 360px); aspect-ratio: 1; overflow: hidden; border-radius: 9px; margin: 16px auto 10px; background: #0b1521; }
 .xai-grid-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0 12px; }
 @media (max-width: 560px) { .xai-grid-4 { grid-template-columns: 1fr; } }
-.xai-card { border: 1px solid var(--color-line); border-radius: 10px; background: #ffffff; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.xai-card { border: 1px solid var(--color-line); border-radius: 10px; background: #ffffff; padding: 8px; display: flex; flex-direction: column; gap: 8px; max-width: 360px; margin: 14px auto; }
+.xai-grid-4 .xai-card { max-width: none; margin: 0; }
 .xai-card .xai-preview { width: 100%; margin: 0; border-radius: 7px; }
 .xai-card-caption { padding: 4px 4px 2px; border-top: 1px solid #f1f5f9; }
 .xai-card-caption strong { display: block; font-size: 13px; color: #102a43; font-weight: 600; }
@@ -3548,3 +3549,25 @@ button:disabled { opacity: 1; color: #718398; background: #edf2f6; border-color:
 :root[data-theme="dark"] .settings-card--accent {
   background: var(--sage-light);
 }
+
+.xai-evaluation { margin-top: 24px; padding: 20px; border: 1px solid #dce5ed; border-radius: 14px; background: #fbfdfd; color: #244257; }
+.xai-evaluation > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.xai-evaluation h3 { margin: 4px 0 8px; font-size: 19px; }
+.xai-evaluation p { font-size: 13px; line-height: 1.6; }
+.xai-evaluation-baseline { display: flex; align-items: center; gap: 12px; font-size: 13px; margin: 14px 0; }
+.xai-evaluation-baseline select { border: 1px solid #cbdde5; border-radius: 8px; padding: 6px 10px; background: white; }
+.xai-metric-plots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.xai-metric-chart { margin: 0; padding: 14px; border: 1px solid #e0e9ed; border-radius: 10px; background: white; }
+.xai-metric-chart figcaption { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.xai-metric-chart svg { display: block; width: 100%; max-height: 210px; height: auto; }
+.xai-metric-chart svg text { font-size: 11px; fill: #526b7d; }
+.xai-metric-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 11px; margin-top: 8px; }
+.xai-metric-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.xai-metric-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.xai-metrics-scroll { overflow-x: auto; margin: 16px 0 4px; }
+.xai-metrics-scroll table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; background: white; }
+.xai-metrics-scroll caption { text-align: left; font-size: 12px; color: #60748c; margin-bottom: 8px; }
+.xai-metrics-scroll th, .xai-metrics-scroll td { padding: 10px 10px; border-bottom: 1px solid #e0e9ed; white-space: nowrap; }
+.xai-metrics-scroll thead { background: #edf7f5; }
+.xai-trial-count { display: block; font-size: 10px; color: #64748b; }
+@media (max-width: 800px) { .xai-metric-plots { grid-template-columns: 1fr; } .xai-evaluation { padding: 14px; } }

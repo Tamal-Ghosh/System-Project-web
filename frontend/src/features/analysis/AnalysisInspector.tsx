@@ -1,6 +1,8 @@
 import { ClassificationSummary } from './ClassificationSummary'
+import { XaiEvaluation } from './XaiEvaluation'
 import type { ClassificationResult, ExplanationResponse } from '../../services/classification'
-import { evaluateConformalSet } from '../../services/classification'
+import { evaluateConformalSet, requestExplanation } from '../../services/classification'
+import { useAnalysisSession } from './AnalysisSession'
 import { useEffect, useRef, useState } from 'react'
 import {
   BarChart3,
@@ -73,7 +75,8 @@ function XaiPanelCard({
 
   useEffect(() => {
     if (!explanation?.image_map || !imageUrl) return
-    const { crop, signed, abs, width = 224, height = 224 } = explanation.image_map
+    const { crop, signed, abs: rawAbs, width = 224, height = 224 } = explanation.image_map
+    const abs = rawAbs ?? (explanation.image_map as { values?: number[][] }).values
 
     const imgObj = new Image()
     imgObj.crossOrigin = 'anonymous'
@@ -85,7 +88,8 @@ function XaiPanelCard({
         const ctx = canvas.getContext('2d')
         if (ctx) {
           ctx.clearRect(0, 0, width, height)
-          ctx.drawImage(imgObj, crop.x, crop.y, crop.w, crop.h, 0, 0, width, height)
+          const c = crop ?? { x: 0, y: 0, w: imgObj.naturalWidth || width, h: imgObj.naturalHeight || height }
+          ctx.drawImage(imgObj, c.x, c.y, c.w, c.h, 0, 0, width, height)
         }
       }
     }
@@ -100,7 +104,7 @@ function XaiPanelCard({
 
     const imgData = heatCtx.createImageData(width, height)
     const data = imgData.data
-    const isUnsignedMethod = explanation.method === 'attention_rollout' || explanation.method === 'grad_cam'
+    const isUnsignedMethod = explanation.method === 'attention_rollout' || explanation.method === 'grad_cam' || explanation.method === 'vit_cx' || !signed
 
     if (view === 'signed' || (view === 'overlay' && !isUnsignedMethod)) {
       let flatSigned: number[] = []
@@ -178,6 +182,7 @@ function XaiPanelCard({
 }
 
 export function AnalysisInspector({ hasImage, result, image, age, sex, site }: { hasImage: boolean; result?: ClassificationResult; image?: Blob; age?: string; sex?: string; site?: string }) {
+  const { setXaiStage, setHasXai } = useAnalysisSession()
   const [tab, setTab] = useState('Classification')
   const [explanation, setExplanation] = useState<ExplanationResponse | null>(null)
   const [busy, setBusy] = useState(false)
@@ -185,9 +190,10 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
   const [stage, setStage] = useState('')
   const [target, setTarget] = useState('')
   const [fold, setFold] = useState('0')
-  const [xaiMethod, setXaiMethod] = useState<'all' | 'attention_rollout' | 'grad_cam' | 'integrated_gradients' | 'lrp' | 'shap'>('all')
-  const [baseline, setBaseline] = useState<'blur' | 'zero'>('blur')
-  const [nSteps, setNSteps] = useState<'6' | '8' | '16'>('6')
+  const [evaluationSources, setEvaluationSources] = useState<Record<string, ExplanationResponse>>({})
+  const [evaluationBusy, setEvaluationBusy] = useState(false)
+  const [baseline] = useState<'blur' | 'zero'>('blur')
+  const [nSteps] = useState<'6' | '8' | '16'>('6')
   const [opacity, setOpacity] = useState(65)
   const [view, setView] = useState<'overlay' | 'signed' | 'abs' | 'original'>('overlay')
   const [startedAt, setStartedAt] = useState(0)
@@ -199,6 +205,7 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
   useEffect(() => {
     explanationController.current?.abort()
     setExplanation(null)
+    setEvaluationSources({})
     setMessage('')
     setTarget(result?.leading_class ?? '')
     return () => explanationController.current?.abort()
@@ -208,43 +215,59 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
   useEffect(() => { if (!busy) return; const timer = window.setInterval(() => setElapsed(Math.floor((Date.now()-startedAt)/1000)), 250); return () => window.clearInterval(timer) }, [busy, startedAt])
   const STAGE_LABEL: Record<string, string> = {
     queued: 'Waiting in queue…',
-    attention_rollout: '1/5 Computing Attention Rollout…',
-    grad_cam: '2/5 Computing ViT Grad-CAM…',
-    lrp: '3/5 Computing Layer-wise Relevance Propagation (LRP)…',
-    integrated_gradients: '4/5 Computing Integrated Gradients…',
-    shap: '5/5 Computing Spatial SHAP…',
-    shapley: 'Calculating Metadata Shapley…',
+    attnlrp: 'Computing AttnLRP (Attention + Gradient)…',
+    vit_cx: 'Computing ViT-CX (Feature-Mask Perturbation)…',
+    integrated_gradients: 'Computing Integrated Gradients…',
   }
 
   async function runExplanation() {
-    const requestExplanation = (await import('../../services/classification')).requestExplanation
-    if (!image || !result || busy) return
+    if (!image || !result || busy || evaluationBusy) return
     const controller = new AbortController(); explanationController.current?.abort(); explanationController.current = controller
-    setBusy(true); setMessage(''); setExplanation(null); setStartedAt(Date.now()); setElapsed(0); setStage('queued')
+    setBusy(true); setMessage(''); setExplanation(null); setStartedAt(Date.now()); setElapsed(0); setStage('queued'); setXaiStage('queued')
     try {
-      const response = await requestExplanation({
-        image, age: Number(age), sex: sex ?? '', site: site ?? 'unknown',
-        targetClass: target || result.leading_class, fold: Number(fold),
-        method: xaiMethod,
-        baseline, nSteps: Number(nSteps), includeMetadata: true, signal: controller.signal
-      }, (s) => setStage(s))
-      if (response.status === 'unavailable') {
-        setMessage(response.reason === 'busy' ? 'Explanation service is busy. Please try again.' : `Explanation unavailable: ${response.reason ?? 'unknown reason'}`);
-        return
+      const methodsToRun: ('attnlrp' | 'vit_cx')[] = ['attnlrp']
+      const collected: Record<string, ExplanationResponse> = {}
+      let lastResponse: ExplanationResponse | null = null
+      for (const m of methodsToRun) {
+        setStage(m); setXaiStage(m)
+        const res = await requestExplanation({
+          image,
+          age: age?.trim() ? Number(age) : result.metadata.age,
+          sex: sex || result.metadata.sex || 'unknown',
+          site: site || result.metadata.site || 'unknown',
+          targetClass: target || result.leading_class, fold: Number(fold),
+          method: m, baseline, nSteps: Number(nSteps), includeMetadata: true, signal: controller.signal,
+          analysisId: result.analysis_id,
+          assistantAccessToken: result.assistant_access_token ?? undefined,
+        }, (s) => { setStage(s); setXaiStage(s) })
+        if (res.status === 'unavailable') {
+          setMessage(res.reason === 'busy' ? 'Explanation service is busy. Please try again.' : `Explanation unavailable: ${res.reason ?? 'unknown reason'}`)
+          return
+        }
+        if (res.input_hash !== result.input_hash) {
+          setMessage('Explanation does not match current analysis.')
+          return
+        }
+        collected[m] = res
+        lastResponse = res
       }
-      if (response.input_hash !== result.input_hash) {
-        setMessage('Explanation does not match current analysis.');
-        return
+      if (methodsToRun.length > 1 && lastResponse) {
+        setExplanation({ ...lastResponse, method: 'all', results: collected })
+      } else if (lastResponse) {
+        setExplanation(lastResponse)
       }
-      setExplanation(response); setFold(String(response.fold ?? fold))
-      if (response.status === 'ok' && response.image_map?.data) {
+      setEvaluationSources(prev => ({ ...prev, ...collected }))
+      setFold(String(lastResponse?.fold ?? fold))
+      const primary = collected.attnlrp || lastResponse
+      if (primary?.status === 'ok' && primary.image_map?.data) {
+        setHasXai(true)
         try {
           localStorage.setItem(
             `xai_evidence_${result.analysis_id}`,
             JSON.stringify({
-              method: response.method === 'integrated_gradients' ? 'Integrated Gradients' : (response.method || 'Integrated Gradients'),
-              targetClass: response.target_class || target || result.leading_class,
-              maskData: response.image_map.data,
+              method: primary.method || 'attnlrp',
+              targetClass: primary.target_class || target || result.leading_class,
+              maskData: primary.image_map.data,
             })
           )
         } catch { /* Ignore storage quota errors */ }
@@ -255,6 +278,7 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
     } finally {
       setBusy(false)
       setStage('')
+      setXaiStage('')
     }
   }
   return <section className="analysis-inspector" aria-label="Analysis results and evidence">
@@ -278,53 +302,18 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
         {!result ? <Unavailable icon={Fingerprint} title="Analysis required" text="Complete an analysis before requesting an explanation." /> : <>
           {/* Disclosure of Single-Fold Explanation vs Ensemble */}
           <div className="xai-stability-banner">
-            <strong>ℹ️ Model Explanation Disclosure:</strong> Final classification uses all {result.ensemble.member_count} folds. Visual XAI explains <strong>Fold {fold}</strong> logit across Attention Rollout, ViT Grad-CAM, Integrated Gradients, LRP, and Spatial SHAP.
+            <strong>ℹ️ Model Explanation Disclosure:</strong> Final classification uses all {result.ensemble.member_count} folds. Visual XAI uses <strong>AttnLRP</strong> on <strong>Fold {fold}</strong>.
           </div>
 
           <div className="xai-controls">
-            <label>XAI mode
-              <select
-                value={xaiMethod}
-                onChange={event => setXaiMethod(event.target.value as any)}
-              >
-                <option value="all">Compare All 5 XAI Methods (Side-by-Side)</option>
-                <option value="attention_rollout">1. Transformer Attention Rollout (~2s)</option>
-                <option value="grad_cam">2. ViT Grad-CAM (~2s)</option>
-                <option value="integrated_gradients">3. Integrated Gradients</option>
-                <option value="lrp">4. Layer-wise Relevance Propagation (LRP)</option>
-                <option value="shap">5. Spatial Patch SHAP</option>
-              </select>
-            </label>
             <label>Target class
               <select value={target || result.leading_class} onChange={event => setTarget(event.target.value)}>
                 {result.scores.map(item => <option key={item.label} value={item.label}>{item.label} - {CLASS_DESCRIPTIONS[item.label]?.name.split('(')[0]}</option>)}
               </select>
             </label>
-            <label>Model fold
-              <select value={fold} onChange={event => setFold(event.target.value)}>
-                {Array.from({length: result.ensemble.member_count}, (_, index) => <option key={index} value={index}>Fold {index} {index === 0 ? '(Default Primary)' : ''}</option>)}
-              </select>
-            </label>
-            {(xaiMethod === 'all' || xaiMethod === 'integrated_gradients') && (
-              <>
-                <label>Image baseline
-                  <select value={baseline} onChange={event => setBaseline(event.target.value as 'blur' | 'zero')}>
-                    <option value="blur">Blurred image (Recommended dermoscopic)</option>
-                    <option value="zero">Black image (Zero reference)</option>
-                  </select>
-                </label>
-                <label>IG steps
-                  <select value={nSteps} onChange={event => setNSteps(event.target.value as '6' | '8' | '16')}>
-                    <option value="6">Fast comparison (6 steps)</option>
-                    <option value="8">Interactive (8 steps)</option>
-                    <option value="16">Standard diagnostic (16 steps)</option>
-                  </select>
-                </label>
-              </>
-            )}
           </div>
-          <button type="button" className="primary-button" disabled={busy || !image} onClick={runExplanation}>
-            {busy ? `${STAGE_LABEL[stage] || 'Explaining…'} (${elapsed}s)` : (xaiMethod === 'all' ? `Run All 5 XAI Methods (Fold ${fold})` : `Explain Fold ${fold} logit`)}
+          <button type="button" className="primary-button" disabled={busy || evaluationBusy || !image} onClick={runExplanation}>
+            {busy ? `${STAGE_LABEL[stage] || 'Explaining…'} (${elapsed}s)` : 'Explain with AttnLRP'}
           </button>
           {busy && <p role="status" className="inspector-disclosure">
             {STAGE_LABEL[stage] || 'Computing XAI attributions on CPU…'}
@@ -340,6 +329,22 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
 
             const cards: { key: string; title: string; subtitle: string; item: ExplanationResponse }[] = []
             if (explanation.results) {
+              if (explanation.results.attnlrp) {
+                cards.push({
+                  key: 'attnlrp',
+                  title: '1. AttnLRP',
+                  subtitle: 'Attention + Gradient Relevance',
+                  item: explanation.results.attnlrp,
+                })
+              }
+              if (explanation.results.vit_cx) {
+                cards.push({
+                  key: 'vit_cx',
+                  title: '2. ViT-CX',
+                  subtitle: 'Causal Feature-Mask Perturbation',
+                  item: explanation.results.vit_cx,
+                })
+              }
               if (explanation.results.attention_rollout) {
                 cards.push({
                   key: 'attention_rollout',
@@ -382,6 +387,8 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
               }
             } else if (explanation.image_map) {
               const titleMap: Record<string, string> = {
+                attnlrp: '1. AttnLRP',
+                vit_cx: '2. ViT-CX',
                 attention_rollout: '1. Attention Rollout',
                 grad_cam: '2. ViT Grad-CAM',
                 integrated_gradients: '3. Integrated Gradients',
@@ -546,6 +553,16 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
               </>
             )
           })()}
+          <XaiEvaluation
+            modelVersion={result.model_version}
+            inputHash={(result as { input_hash?: string }).input_hash || ''}
+            target={target || result.leading_class}
+            sources={Object.values(evaluationSources)}
+            busy={busy}
+            onBusyChange={setEvaluationBusy}
+            analysisId={result.analysis_id}
+            assistantAccessToken={result.assistant_access_token ?? undefined}
+          />
         </>}
         <p className="inspector-disclosure"><Info size={15} />Attribution describes individual model fold behavior; it does not establish clinical correctness or ground-truth histology.</p>
       </>}

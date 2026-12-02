@@ -11,7 +11,7 @@ from assistant.case_context import build_case_context
 
 
 class CaseSessions:
-    def __init__(self, ttl=3600, capacity=100, path=None):
+    def __init__(self, ttl=86400, capacity=100, path=None):
         self.ttl,self.capacity,self.path=ttl,capacity,str(path) if path else None
         self.records={}; self.lock=threading.Lock()
         if self.path:
@@ -59,4 +59,12 @@ class CaseSessions:
             record=self._read(analysis_id)
             if record is None or record[0]<=time.time() or not secrets.compare_digest(record[1],hashlib.sha256(token.encode()).hexdigest()):
                 raise PermissionError('Case session unavailable')
+            self._save(analysis_id,(record[0],record[1],updated))
+
+    def attach_fields(self,analysis_id,token,updates):
+        with self.lock:
+            record=self._read(analysis_id)
+            if record is None or record[0]<=time.time() or not secrets.compare_digest(record[1],hashlib.sha256(token.encode()).hexdigest()):
+                raise PermissionError('Case session unavailable')
+            updated={**record[2],**deepcopy(updates)}
             self._save(analysis_id,(record[0],record[1],updated))

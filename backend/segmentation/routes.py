@@ -1,14 +1,14 @@
 import hashlib
 import logging
 import os
-from fastapi import APIRouter, File, HTTPException, UploadFile, Form
+from fastapi import APIRouter, File, HTTPException, UploadFile, Form, Header
 from starlette.concurrency import run_in_threadpool
 from dermfm.preprocessing import MAX_BYTES, decode_image
 from .service import NnUNetService, SegmentationBusy, SegmentationUnavailable
 
 logger = logging.getLogger(__name__)
 
-def segmentation_router(service=None):
+def segmentation_router(service=None, case_sessions=None):
     if service is None:
         from .proxy import RemoteSegmentationService
         url = os.environ.get('SEGMENTATION_SERVICE_URL', '')
@@ -38,7 +38,7 @@ def segmentation_router(service=None):
         return {'method': getattr(service, 'method', 'nnunetv2'), **service.status()}
 
     @router.post('')
-    async def segment(image: UploadFile = File(...), box: str | None = Form(default=None), image_type: str | None = Form(default=None), site: str = Form(default='unknown')):
+    async def segment(image: UploadFile = File(...), box: str | None = Form(default=None), image_type: str | None = Form(default=None), site: str = Form(default='unknown'), analysis_id: str | None = Form(default=None), x_case_token: str = Header(default='')):
         contents = await image.read(MAX_BYTES + 1)
         try:
             decoded = await run_in_threadpool(decode_image, contents)
@@ -51,7 +51,24 @@ def segmentation_router(service=None):
                 if image_type is None and getattr(service,'allows_unspecified_type',False):image_type='unspecified'
                 validate_context(image_type,site,allow_unspecified=getattr(service,'allows_unspecified_type',False))
                 options = {'image_type':image_type,'site':site}
-            return await run_in_threadpool(service.predict, decoded, hashlib.sha256(contents).hexdigest(), **options)
+            result = await run_in_threadpool(service.predict, decoded, hashlib.sha256(contents).hexdigest(), **options)
+            if case_sessions is not None and analysis_id and isinstance(result, dict) and result.get('status') == 'ok':
+                w, h = int(result.get('width', 0)), int(result.get('height', 0))
+                area = result.get('area_pixels')
+                total = w * h
+                seg_summary = {
+                    'method': result.get('method', getattr(service, 'method', 'segformer_b2')),
+                    'width': w,
+                    'height': h,
+                    'area_pixels': area,
+                    'coverage_percent': round((area / total) * 100, 2) if isinstance(area, (int, float)) and total > 0 else None,
+                    'notice': result.get('notice'),
+                }
+                try:
+                    await run_in_threadpool(case_sessions.attach_fields, analysis_id, x_case_token, {'segmentation': seg_summary})
+                except PermissionError:
+                    pass
+            return result
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except SegmentationBusy as exc:
