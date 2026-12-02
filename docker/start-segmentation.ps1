@@ -35,9 +35,9 @@ try {
         }
         if (-not $ready) { throw 'Docker engine did not become ready. Check Docker Desktop and try again.' }
     }
-    $base = & docker image ls --quiet 'dermascope-backend:chatbot-dev'
+    $base = & docker image ls --quiet 'dermascope-backend:dermfm-cpu-v2'
     if ($LASTEXITCODE -ne 0 -or -not $base) {
-        throw 'Required local base image dermascope-backend:chatbot-dev is missing. This development launcher needs the existing chatbot/model Docker setup first.'
+        throw 'Required local base image dermascope-backend:dermfm-cpu-v2 is missing. Build or load the E55 backend image first.'
     }
     if (-not $env:SEGMENTATION_ASSETS_PATH) { $env:SEGMENTATION_ASSETS_PATH = 'D:\DermascopeModelAssets\segformer-gate2-real' }
     if (-not (Test-Path -LiteralPath (Join-Path $env:SEGMENTATION_ASSETS_PATH 'segmentation.json'))) { throw 'Pinned SegFormer MiT-B2 bundle missing. See docs/segmentation.md.' }
