@@ -1,3 +1,4 @@
+import { SegmentationPanel } from './SegmentationPanel'
 import { useEffect, useRef, useState } from 'react'
 import { FileText } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -20,10 +21,9 @@ function createReportSnapshot(source: HTMLCanvasElement) {
 }
 
 export function ImageAnalysisWorkspace() {
-  const { image, loading, error, load, clear, region, patientName, setPatientName, patientId, setPatientId, age, setAge, sex, setSex, site, setSite, result, setResult, setReportImageSnapshot } = useAnalysisSession()
+  const { image, loading, error, load, clear, region, patientName, setPatientName, patientId, setPatientId, age, setAge, sex, setSex, site, setSite, result, setResult, analysisImage, setAnalysisImage, setReportImageSnapshot, setClassificationStage } = useAnalysisSession()
   const [isClassifying, setIsClassifying] = useState(false)
   const [requestError, setRequestError] = useState('')
-  const [analysisImage, setAnalysisImage] = useState<Blob | undefined>()
   const controller = useRef<AbortController | null>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
   const prevInputsRef = useRef({ image, region, patientName, patientId, age, sex, site })
@@ -33,24 +33,27 @@ export function ImageAnalysisWorkspace() {
     prevInputsRef.current = { image, region, patientName, patientId, age, sex, site }
     if (!changed) return
     controller.current?.abort()
-    setResult(null); setAnalysisImage(undefined); setReportImageSnapshot(null); setRequestError(''); setIsClassifying(false)
+    setRequestError(''); setIsClassifying(false); setClassificationStage('idle')
     return () => controller.current?.abort()
   }, [image, region, patientName, patientId, age, sex, site, setResult, setReportImageSnapshot])
 
   async function handleStartClassification() {
     if (!image || isClassifying) return
-    if (patientName.trim().length < 2) {
+    if (patientName.trim() !== '' && patientName.trim().length < 2) {
       setRequestError('Enter the patient name using at least 2 characters.'); return
     }
-    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$/.test(patientId.trim())) {
+    if (patientId.trim() !== '' && !/^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$/.test(patientId.trim())) {
       setRequestError('Enter a patient ID using 3–40 letters, numbers, hyphens or underscores.'); return
     }
-    if (age.trim() === '' || !Number.isFinite(Number(age)) || Number(age) < 0 || Number(age) > 120 || !sex) {
-      setRequestError('Enter an age between 0 and 120 and select gender.'); return
+    const effectiveAge = age.trim() === '' ? 50 : Number(age)
+    if (!Number.isFinite(effectiveAge) || effectiveAge < 0 || effectiveAge > 120) {
+      setRequestError('Enter an age between 0 and 120.'); return
     }
+    const effectiveSex = sex || 'unknown'
+    const effectiveSite = site || 'unknown'
     const active = new AbortController()
     controller.current?.abort(); controller.current = active
-    setIsClassifying(true); setRequestError(''); setResult(null); setAnalysisImage(undefined)
+    setIsClassifying(true); setClassificationStage('preparing'); setRequestError(''); setResult(null); setAnalysisImage(undefined)
     try {
       const bounds = region ? regionBounds(region, image.width, image.height) : { x: 0, y: 0, width: image.width, height: image.height }
       const canvas = document.createElement('canvas')
@@ -60,14 +63,15 @@ export function ImageAnalysisWorkspace() {
       context.drawImage(image.element, bounds.x, bounds.y, bounds.width, bounds.height, 0, 0, canvas.width, canvas.height)
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error('Could not prepare image.')), 'image/png'))
       if (active.signal.aborted) return
-      const response = await classify(blob, Number(age), sex, site, active.signal)
+      setClassificationStage('classifying')
+      const response = await classify(blob, effectiveAge, effectiveSex, effectiveSite, active.signal)
       if (active.signal.aborted) return
       setAnalysisImage(blob); setReportImageSnapshot(createReportSnapshot(canvas)); setResult(response)
       requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
     } catch (failure) {
       if (!active.signal.aborted) setRequestError(failure instanceof Error ? failure.message : 'Classification failed. Please retry.')
     } finally {
-      if (controller.current === active) setIsClassifying(false)
+      if (controller.current === active) { setIsClassifying(false); setClassificationStage('idle') }
     }
   }
 
@@ -77,6 +81,8 @@ export function ImageAnalysisWorkspace() {
       isClassifying={isClassifying} hasStartedClassification={!!result} />
     {isClassifying && <p role="status">Running model analysis…</p>}
     {requestError && <p className="image-error" role="alert">{requestError}</p>}
-    {result && <div ref={resultsRef} className="classification-reveal-container"><AnalysisInspector hasImage={!!image} result={result} image={analysisImage} age={age} sex={sex} site={site} /><div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}><Link to="/reports/new" className="button button--primary"><FileText size={16} />Make Report</Link></div></div>}
+    {result && <div ref={resultsRef} className="classification-reveal-container"><AnalysisInspector hasImage={!!image} result={result} image={analysisImage} age={age} sex={sex} site={site} /></div>}
+    {image && <SegmentationPanel image={image} />}
+    {result && <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}><Link to="/reports/new" className="button button--primary"><FileText size={16} />Make Report</Link></div>}
   </div>
 }

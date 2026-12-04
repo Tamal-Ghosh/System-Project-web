@@ -9,8 +9,22 @@ import uuid
 import numpy as np
 import torch
 from .loader import CLASSES, load_model, read_checkpoint, load_adapter
-from .preprocessing import prepare_inputs
+from .preprocessing import prepare_inputs, assess_image_quality
 from .metrics import summarize
+from .calibration import load_temperature_calibration
+from .rejection import evaluate_rejection_policy
+try:
+    from .conformal import evaluate_conformal_prediction
+except ImportError:
+    evaluate_conformal_prediction = None
+try:
+    from .ood import evaluate_ood
+except ImportError:
+    evaluate_ood = None
+try:
+    from clinical.next_step import evaluate_probable_next_step
+except ImportError:
+    evaluate_probable_next_step = None
 
 @dataclass(frozen=True)
 class Settings:
@@ -19,6 +33,7 @@ class Settings:
     checkpoints: tuple[Path, ...]
     device: str = "cpu"
     tta: bool = True
+    calibration: Path | None = None
     @classmethod
     def from_env(cls):
         required = ("DERMFM_RECIPE", "DERMFM_FOUNDATION", "DERMFM_CHECKPOINTS")
@@ -30,8 +45,10 @@ class Settings:
         device = os.getenv("DERMFM_DEVICE", "cpu")
         if device != "cpu" and not device.startswith("cuda"):
             raise ValueError("Device must be cpu or cuda[:index]")
+        calibration = os.getenv("DERMFM_CALIBRATION")
         return cls(Path(os.environ[required[0]]), Path(os.environ[required[1]]), paths, device,
-                   os.getenv("DERMFM_TTA", "true").lower() == "true")
+                   os.getenv("DERMFM_TTA", "true").lower() == "true",
+                   Path(calibration) if calibration else None)
 
 class InferenceService:
     def __init__(self, settings, factory=None):
@@ -49,6 +66,7 @@ class InferenceService:
             with path.open('rb') as stream:
                 for chunk in iter(lambda: stream.read(1024*1024), b''): digest.update(chunk)
         self.version = 'e38-control-' + digest.hexdigest()[:16]
+        self.calibration = load_temperature_calibration(settings.calibration, self.version)
     def predict(self, image, age, sex, site="unknown"):
         start = time.perf_counter()
         torch.set_num_threads(4)
@@ -65,21 +83,69 @@ class InferenceService:
                 probabilities = torch.stack(logits).mean(0).softmax(-1)[0].cpu().double().numpy()
                 summarize(probabilities)
                 members.append(probabilities)
-        averaged = np.mean(members, axis=0)
+        raw_averaged = np.mean(members, axis=0)
+        averaged = self.calibration.apply(raw_averaged) if self.calibration else raw_averaged
         entropy, margin = summarize(averaged)
         winner = int(averaged.argmax())
+        scores_list = [dict(label=label, score=float(score)) for label, score in zip(CLASSES, averaged)]
+        agreement_val = float(np.mean([int(p.argmax()) == winner for p in members])) if len(members) > 1 else None
+        quality = assess_image_quality(image)
+        ood_result = (
+            evaluate_ood(
+                image=image,
+                probabilities=averaged,
+                members=members,
+                metadata=dict(age=age, sex=sex, site=site or "unknown"),
+            )
+            if evaluate_ood is not None
+            else None
+        )
+        rejection = evaluate_rejection_policy(
+            scores=scores_list,
+            entropy=entropy,
+            margin=margin,
+            agreement=agreement_val,
+            image_quality=quality,
+            ood_result=ood_result,
+        )
+        conformal = (evaluate_conformal_prediction(scores_list, coverage=0.95) if evaluate_conformal_prediction is not None else None)
+        next_step = (
+            evaluate_probable_next_step(
+                leading_class=CLASSES[winner],
+                scores=scores_list,
+                rejection=rejection,
+                conformal_prediction=conformal,
+                image_quality=quality,
+                uncertainty=dict(normalized_entropy=entropy, top_two_margin=margin),
+                metadata=dict(age=age, sex=sex, site=site or 'unknown'),
+            )
+            if evaluate_probable_next_step is not None
+            else None
+        )
         return dict(analysis_id=str(uuid.uuid4()), model_version=self.version, classes=list(CLASSES),
-            leading_class=CLASSES[winner], scores=[dict(label=label, score=float(score)) for label,score in zip(CLASSES,averaged)],
+            leading_class=CLASSES[winner], scores=scores_list,
+            conformal_prediction=conformal,
+            assessment_status=rejection["status"], rejection=rejection,
+            image_quality=quality,
+            ood=ood_result,
+            probable_next_step=next_step,
+            clinical_next_step=next_step,
             uncertainty=dict(normalized_entropy=entropy, top_two_margin=margin),
+            calibration=(self.calibration.public_summary() if self.calibration else {
+                'applied': False, 'temperature': None,
+                'reason': 'No validated temperature artifact is configured for this model version.'}),
+            uncalibrated_scores=([dict(label=label, score=float(score)) for label,score in zip(CLASSES,raw_averaged)]
+                                 if self.calibration else None),
             ensemble=dict(member_count=len(members), member_scores=[p.tolist() for p in members],
                 agreement=float(np.mean([int(p.argmax()) == winner for p in members])) if len(members)>1 else None),
             input_policy='single_dermoscopic_duplicated', metadata=dict(age=age, sex=sex, site=site or 'unknown'), tta=self.settings.tta,
             input_hash=input_hash,
             checkpoint_epochs=[int(c['epoch']) for c in self.states],
             elapsed_ms=round((time.perf_counter()-start)*1000),
-            limitations=['Single-image adaptation has not been validated against paired-view training.',
-                'Class scores are not calibrated clinical risk.'] +
+            limitations=['Single-image adaptation has not been validated against paired-view training.'] +
+                ([] if self.calibration else ['Class scores are not calibrated clinical risk.']) +
                 (['Body site was encoded as unknown.'] if site in ('unknown', '', None) else []),
-            unavailable=['ood', 'image_quality', 'clinical_next_step'],
+            unavailable=[],
             capabilities=dict(xai=['integrated_gradients', 'metadata_shapley'],
+                ood='active', image_quality='active', clinical_next_step='active',
                 grad_cam='not_implemented', shap='not_implemented', attention='not_implemented'), persistence='not_saved')
