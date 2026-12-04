@@ -7,6 +7,14 @@ try {
   if ($LASTEXITCODE -ne 0 -or -not ($serverVersion -match '^\d+\.\d+')) { throw 'Docker engine is unavailable. Start Docker Desktop first.' }
   if (-not (Test-Path -LiteralPath (Join-Path $Package 'full_model.pth'))) { throw 'Package must be the extracted DermFM web_bundle directory.' }
   $env:MODEL_ASSETS_DIR = (Resolve-Path -LiteralPath $Package).Path
+  $feEnv = Join-Path $repoRoot 'frontend\.env'
+  if (Test-Path -LiteralPath $feEnv) {
+    Get-Content -LiteralPath $feEnv | ForEach-Object {
+      if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$' -and -not $_.TrimStart().StartsWith('#')) {
+        Set-Item -Path ("Env:" + $Matches[1]) -Value $Matches[2].Trim()
+      }
+    }
+  }
   py -3.13 docker/prepare_model_context.py --package $Package
   if ($LASTEXITCODE -ne 0) { throw 'Model verification failed.' }
   docker compose -f compose.yaml -f compose.build.yaml build

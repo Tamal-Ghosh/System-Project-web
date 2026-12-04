@@ -1,4 +1,4 @@
-FROM dermascope-backend:chatbot-dev
+FROM dermascope-backend:dermfm-cpu-v2
 USER root
 COPY backend/requirements-segformer-b2.txt /tmp/requirements-segformer-b2.txt
 RUN python -m pip install --no-cache-dir -r /tmp/requirements-segformer-b2.txt && python -m pip check
