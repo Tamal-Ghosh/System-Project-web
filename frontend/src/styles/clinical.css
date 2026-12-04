@@ -178,10 +178,10 @@ button:disabled { opacity: 1; color: #718398; background: #edf2f6; border-color:
 .disabled-range { display: flex; flex-wrap: wrap; font-size: 13px; gap: 10px; color: #60748c; }
 .disabled-range > span { margin-left: auto; }.disabled-range input { width: 100%; accent-color: #008579; }
 .uncertainty-rows { display: grid; margin: 12px 0 18px; }
-.uncertainty-rows > div { position: relative; padding: 18px 0; border-bottom: 1px solid var(--color-line); }
-.uncertainty-rows h3 { font-size: 15px; font-weight: 600; }
-.uncertainty-rows p { font-size: 13px; color: var(--muted); margin: 4px 0 8px; }
-.unavailable-tag { border: 1px solid var(--color-line); background: #f7f9fc; border-radius: 4px; padding: 3px 7px; color: #5f738b; font-size: 12px; }
+.uncertainty-rows > div { position: relative; padding: 20px 0; border-bottom: 1px solid var(--color-line); }
+.uncertainty-rows h3 { font-size: 17px; font-weight: 600; color: var(--color-ink); }
+.uncertainty-rows p { font-size: 15px; color: var(--muted); margin: 6px 0 10px; line-height: 1.45; }
+.unavailable-tag { display: inline-block; border: 1px solid var(--color-line); background: #f7f9fc; border-radius: 6px; padding: 5px 10px; color: #5f738b; font-size: 14px; font-weight: 500; }
 .clinical-select-label { font-size: 13px; color: var(--muted); display: block; margin: 21px 0 7px; }
 .clinical-select { width: 100%; min-height: 40px; border: 1px solid var(--border-strong); background: white; color: #304a65; border-radius: 6px; font-size: 15px; padding: 9px 11px; }
 .full-width { width: 100%; }

@@ -9,18 +9,9 @@ import {
   BarChart3,
   ScanLine,
   ShieldQuestion,
-  ShieldCheck,
   ArrowRight,
   Info,
   Fingerprint,
-  AlertTriangle,
-  ShieldAlert,
-  Camera,
-  Stethoscope,
-  Sun,
-  Sparkles,
-  Crosshair,
-  HelpCircle,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -37,13 +28,6 @@ export const CLASS_DESCRIPTIONS: Record<string, { name: string; category: 'Malig
   INF: { name: 'Inflammatory / Infectious Lesion', category: 'Inflammatory' },
   MAL_OTH: { name: 'Other Malignant Neoplasm', category: 'Malignant' },
   BEN_OTH: { name: 'Other Benign Lesion', category: 'Benign' },
-}
-
-const IQA_DISPLAY_NAMES: Record<string, string> = {
-  focus: 'Focus & Sharpness',
-  exposure: 'Lighting & Exposure',
-  glare: 'Glare & Reflection',
-  framing: 'Lesion Centering',
 }
 
 const tabs: { label: string; icon: LucideIcon }[] = [
@@ -568,134 +552,44 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
       </>}
       {tab === 'Uncertainty' && <>
         <div className="uncertainty-rows">{[
-          ['Predictive uncertainty', 'Normalized entropy / top-two margin', result ? `${result.uncertainty.normalized_entropy.toFixed(3)} / ${(result.uncertainty.top_two_margin*100).toFixed(1)} percentage points` : 'Not computed'],
-          ['Probability calibration', result?.calibration?.reason || 'Calibration status for this model and input policy', result ? (result.calibration?.applied ? `Temperature scaled · T=${result.calibration.temperature?.toFixed(3)}` : 'Not applied') : 'Not computed'],
-          ['Conformal differential guarantee', 'Empirically calibrated prediction set size at 95% marginal coverage', result ? `${(result.conformal_prediction || evaluateConformalSet(result.scores, 0.95)).set_size} conditions (${(result.conformal_prediction || evaluateConformalSet(result.scores, 0.95)).tier_label})` : 'Not evaluated'],
-          ['Model agreement', 'Fraction of ensemble members matching the leading class', result?.ensemble.agreement != null ? `${(result.ensemble.agreement*100).toFixed(0)}%` : 'Requires multiple members'],
-          ['Malignant guardrail', 'Safety threshold for high-risk melanoma/carcinoma in differential', result?.rejection ? (result.rejection.malignant_risk_flag ? `Active · Malignant risk ${((result.rejection.malignant_metrics.total_malignant_score)*100).toFixed(1)}%` : 'Passed · Standard protocol') : 'Not evaluated'],
-          ['Selective rejection', 'Automatic case routing based on certainty & risk', result ? (result.assessment_status === 'unable_to_assess' ? 'Unable to Assess (Safeguard Active)' : 'Assessed (Clean Pass)') : 'Not evaluated'],
-          ['Clinical image quality (IQA)', '4-point dermoscopic validation: Micro-detail focus, exposure, glare, and lesion framing', result?.image_quality ? (result.image_quality.status === 'passed' ? `Passed · Optimal (${result.image_quality.overall_score ?? 94}% Adequacy)` : result.image_quality.status === 'warning' ? `Warning · Acceptable (${result.image_quality.overall_score ?? 75}% with Advisories)` : `Rejected · Severe Blur (${result.image_quality.sharpness_score} < Cutoff)`) : 'Not evaluated'],
-          ['Out-of-distribution detection', 'Optical domain, feature energy novelty & ensemble concordance', result?.ood ? (result.ood.status === 'in_distribution' ? `Passed · In-Distribution (${(result.ood.confidence_score * 100).toFixed(0)}% InD Confidence)` : result.ood.status === 'borderline' ? `Warning · Borderline (${(result.ood.ood_score * 100).toFixed(0)}% OOD Risk)` : `Rejected · Out-of-Distribution (${(result.ood.ood_score * 100).toFixed(0)}% OOD Risk)`) : 'Not evaluated'],
+          [
+            'AI Certainty',
+            'How sure the model is about the top result',
+            result
+              ? `${result.uncertainty.top_two_margin >= 0.25 ? 'High certainty' : result.uncertainty.top_two_margin >= 0.1 ? 'Moderate certainty' : 'Low certainty'} · ${(result.conformal_prediction || evaluateConformalSet(result.scores, 0.95)).set_size} possible conditions`
+              : 'Not computed',
+          ],
+          [
+            'Safety Guardrail',
+            'Checks for high-risk melanoma or carcinoma',
+            result?.rejection
+              ? (result.rejection.malignant_risk_flag ? 'Alert · High-risk lesion flagged' : 'Passed · Standard')
+              : (result ? (result.assessment_status === 'unable_to_assess' ? 'Unable to Assess' : 'Passed') : 'Not evaluated'),
+          ],
+          [
+            'Image Quality',
+            'Focus, lighting, and clarity of the photo',
+            result?.image_quality
+              ? (result.image_quality.status === 'passed'
+                ? `Passed (${result.image_quality.overall_score ?? 94}%)`
+                : result.image_quality.status === 'warning'
+                ? `Warning (${result.image_quality.overall_score ?? 75}%)`
+                : 'Rejected · Blurry photo')
+              : 'Not evaluated',
+          ],
+          [
+            'Skin Photo Check',
+            'Verifies this is a valid skin lesion photo',
+            result?.ood
+              ? (result.ood.status === 'in_distribution'
+                ? 'Passed · Valid skin photo'
+                : result.ood.status === 'borderline'
+                ? 'Warning · Unusual photo'
+                : 'Rejected · Not a skin photo')
+              : 'Not evaluated',
+          ],
         ].map(([title, detail, status]) => <div key={title}><h3>{title}</h3><p>{detail}</p><span className="unavailable-tag">{status}</span></div>)}</div>
-
-        {/* Clinical Image Quality Assessment Panel */}
-        {result?.image_quality && (
-          <div className="uncertainty-iqa-inspector">
-            <div className="uncertainty-iqa-header">
-              <Camera size={20} className="iqa-header-icon" />
-              <div>
-                <h4>Image Quality Check</h4>
-              </div>
-              <div className={`iqa-overall-badge iqa-overall-badge--${result.image_quality.status}`}>
-                <strong>{result.image_quality.overall_score ?? (result.image_quality.blur_detected ? 35 : 94)}%</strong>
-                <span>{result.image_quality.status === 'passed' ? 'Optimal Quality' : result.image_quality.clinical_verdict || 'Check Required'}</span>
-              </div>
-            </div>
-
-            <div className="uncertainty-iqa-grid">
-              {(result.image_quality.checks || [
-                { id: 'focus', name: 'Focus & Sharpness', label: result.image_quality.blur_detected ? 'Severe Blur' : 'Sharp & In-Focus', status: result.image_quality.blur_detected ? 'fail' : 'pass', score_pct: result.image_quality.blur_detected ? 20 : 95, clinical_impact: 'High-frequency pigment networks and globules are distinct.' },
-                { id: 'exposure', name: 'Lighting & Exposure', label: 'Balanced Illumination', status: 'pass', score_pct: 90, clinical_impact: 'Optimal contrast between lesion and surrounding skin.' },
-                { id: 'glare', name: 'Glare & Reflection', label: 'Anti-reflective Clarity', status: 'pass', score_pct: 95, clinical_impact: 'No specular flash reflection obscuring subsurface patterns.' },
-                { id: 'framing', name: 'Lesion Centering', label: 'Well-Centered', status: 'pass', score_pct: 95, clinical_impact: 'Full lesion perimeter is captured within visual field.' }
-              ]).map(check => {
-                const displayName = IQA_DISPLAY_NAMES[check.id] || check.name
-                return (
-                  <div key={check.id} className={`uncertainty-iqa-card uncertainty-iqa-card--${check.status}`}>
-                    <div className="iqa-card-top">
-                      <span className="iqa-card-name">
-                        {check.id === 'focus' && <ScanLine size={15} />}
-                        {check.id === 'exposure' && <Sun size={15} />}
-                        {check.id === 'glare' && <Sparkles size={15} />}
-                        {check.id === 'framing' && <Crosshair size={15} />}
-                        {displayName}
-                      </span>
-                      <span className={`iqa-card-pill iqa-card-pill--${check.status}`}>
-                        {check.status === 'pass' ? '✓ Passed' : check.status === 'warn' ? '⚠️ Advisory' : '✕ Defect'}
-                      </span>
-                    </div>
-                    <div className="iqa-card-label-row">
-                      <span className="iqa-card-verdict">{check.label}</span>
-                      <strong className="iqa-card-score">{check.score_pct}%</strong>
-                    </div>
-                    <div className="iqa-progress-bar">
-                      <div className={`iqa-progress-fill iqa-progress-fill--${check.status}`} style={{ width: `${check.score_pct}%` }} />
-                    </div>
-                    {check.status !== 'pass' && <p className="iqa-card-impact">{check.clinical_impact}</p>}
-                  </div>
-                )
-              })}
-            </div>
-
-            {/* Clinician Actionable Guidance shown only when there is an active advisory or issue */}
-            {result.image_quality.status !== 'passed' && (
-              <div className={`uncertainty-iqa-guidance uncertainty-iqa-guidance--${result.image_quality.status}`}>
-                <Stethoscope size={18} />
-                <div>
-                  <strong>Clinician Actionable Guidance</strong>
-                  <p>{result.image_quality.doctor_recommendation || result.image_quality.details}</p>
-                </div>
-              </div>
-            )}
-
-            <details className="uncertainty-iqa-disclosure">
-              <summary><HelpCircle size={14} /> Doctor Guide: How Image Quality Influences Diagnosis</summary>
-              <div className="iqa-disclosure-content">
-                <p><strong>1. Micro-structure Preservation:</strong> Early malignant melanoma indicators (atypical pigment network, peripheral globules, streaks) are microscopic. Optical blur smooths high-frequency gradients and leads to false assurance.</p>
-                <p><strong>2. Color Variegation & Glare:</strong> Glare from flash reflection washes out colors and masks blue-white veils or red vascular structures (crucial dermoscopic criteria).</p>
-                <p><strong>3. Automated Safeguard:</strong> DermaInsight automatically withholds autonomous classification on severely blurred images to protect patient safety.</p>
-              </div>
-            </details>
-          </div>
-        )}
-
-        {result?.ood && (
-          <div className="uncertainty-ood-inspector">
-            <div className="uncertainty-ood-header">
-              {result.ood.status === 'in_distribution' ? (
-                <ShieldCheck size={22} style={{ color: '#0f766e', flexShrink: 0 }} />
-              ) : result.ood.status === 'borderline' ? (
-                <AlertTriangle size={22} style={{ color: '#b45309', flexShrink: 0 }} />
-              ) : (
-                <ShieldAlert size={22} style={{ color: '#dc2626', flexShrink: 0 }} />
-              )}
-              <h4 style={{ color: result.ood.status === 'in_distribution' ? '#0f766e' : result.ood.status === 'borderline' ? '#b45309' : '#dc2626' }}>
-                Domain &amp; OOD Check: {result.ood.status === 'in_distribution' ? 'Valid Skin Photo' : result.ood.status === 'borderline' ? 'Borderline Photo' : 'Out-of-Domain'}
-              </h4>
-            </div>
-
-            <div className="uncertainty-ood-badges">
-              {result.ood.badges.map(b => {
-                const simpleMap: Record<string, { title: string; pass: string; warn: string; fail: string }> = {
-                  domain: { title: 'Skin Photo Check', pass: 'Valid skin lesion photo', warn: 'Unusual lighting or color', fail: 'Not a skin lesion photo' },
-                  energy: { title: 'AI Familiarity', pass: 'Matches trained cases', warn: 'Looks somewhat unusual', fail: 'Unfamiliar image' },
-                  anchor: { title: 'Diagnosis Clarity', pass: 'Clear leading condition', warn: 'Somewhat uncertain', fail: 'No clear diagnosis' },
-                  ensemble: { title: 'Model Agreement', pass: 'All models agree', warn: 'Minor disagreement', fail: 'Models disagree' },
-                }
-                const info = simpleMap[b.id]
-                const title = info?.title ?? b.label
-                const detail = info ? info[b.status] : b.detail
-                return (
-                  <div key={b.id} className={`uncertainty-ood-pill uncertainty-ood-pill--${b.status}`}>
-                    <span className="badge-name">{title}</span>
-                    <span className="badge-detail">{detail}</span>
-                    <span className="badge-state">
-                      {b.status === 'pass' ? '✓ Passed' : b.status === 'warn' ? '⚠️ Warning' : '✕ Failed'}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-
-            <div className="uncertainty-ood-footer">
-              <span>OOD Risk Score: <strong>{(result.ood.ood_score * 100).toFixed(1)}%</strong> (Limit: {(result.ood.threshold * 100).toFixed(0)}%)</span>
-              <Link to="/analysis?module=ood" className="ood-deep-link">
-                Review OOD Model Evidence <ArrowRight size={15} />
-              </Link>
-            </div>
-          </div>
-        )}
-        <Link className="evidence-link" to="/analysis?module=conformal">Prediction sets (Advanced Analysis) <ArrowRight size={15} /></Link>
+        <Link className="evidence-link" to="/analysis?module=conformal">View detailed prediction sets <ArrowRight size={15} /></Link>
       </>}
     </div>
   </section>
