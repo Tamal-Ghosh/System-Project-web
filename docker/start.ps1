@@ -12,11 +12,21 @@ try {
     if (-not $imageId) { $missing = $true }
   }
   if ($missing) {
-    if (-not (Test-Path -LiteralPath $Bundle)) {
-      throw 'Prebuilt image bundle missing. Obtain dermascope-images.tar from the publisher; no separate weights are needed.'
+    if (Test-Path -LiteralPath $Bundle) {
+      docker image load -i $Bundle
+      if ($LASTEXITCODE -ne 0) { throw 'Image import failed.' }
+    } else {
+      Write-Host 'Local bundle not found; pulling images from GitHub Container Registry (ghcr.io)...'
+      foreach ($pair in @(
+        @('ghcr.io/tamal-ghosh/dermascope-backend:dermfm-cpu-v2', 'dermascope-backend:dermfm-cpu-v2'),
+        @('ghcr.io/tamal-ghosh/dermascope-frontend:dermfm-v2', 'dermascope-frontend:dermfm-v2')
+      )) {
+        docker pull $pair[0]
+        if ($LASTEXITCODE -ne 0) { throw "Failed to pull $($pair[0]). Ensure ghcr.io package is public or run: docker login ghcr.io" }
+        docker tag $pair[0] $pair[1]
+        if ($LASTEXITCODE -ne 0) { throw "Failed to tag $($pair[1])." }
+      }
     }
-    docker image load -i $Bundle
-    if ($LASTEXITCODE -ne 0) { throw 'Image import failed.' }
   }
   docker compose up -d --wait --wait-timeout 360
   if ($LASTEXITCODE -ne 0) { throw 'Services failed to become healthy. Check: docker compose logs backend' }
