@@ -7,6 +7,8 @@ try {
   if ($LASTEXITCODE -ne 0 -or -not ($serverVersion -match '^\d+\.\d+')) { throw 'Docker engine is unavailable. Start Docker Desktop first.' }
   if (-not (Test-Path -LiteralPath (Join-Path $Package 'full_model.pth'))) { throw 'Package must be the extracted DermFM web_bundle directory.' }
   $env:MODEL_ASSETS_DIR = (Resolve-Path -LiteralPath $Package).Path
+  if (-not $env:SEGMENTATION_ASSETS_DIR) { $env:SEGMENTATION_ASSETS_DIR = 'D:\DermascopeModelAssets\segformer-gate2-real' }
+  if (-not (Test-Path -LiteralPath (Join-Path $env:SEGMENTATION_ASSETS_DIR 'best.pt'))) { throw 'SegFormer MiT-B2 bundle missing.' }
   $feEnv = Join-Path $repoRoot 'frontend\.env'
   if (Test-Path -LiteralPath $feEnv) {
     Get-Content -LiteralPath $feEnv | ForEach-Object {

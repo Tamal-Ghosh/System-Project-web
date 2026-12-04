@@ -6,6 +6,7 @@ services:
       dockerfile: docker/backend.Dockerfile
       additional_contexts:
         model_assets: ${MODEL_ASSETS_DIR:-D:/DermascopeModelAssets/e55}
+        seg_assets: ${SEGMENTATION_ASSETS_DIR:-D:/DermascopeModelAssets/segformer-gate2-real}
   frontend:
     build:
       context: .

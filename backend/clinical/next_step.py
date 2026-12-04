@@ -39,7 +39,7 @@ def evaluate_probable_next_step(
 
     raw_prediction_set = conformal.get("prediction_set", [leading_class])
     prediction_set = [
-        item.get("label") or item.get("class") or item.get("name")
+        (item.get("class_code") or item.get("code") or item.get("label") or item.get("class") or item.get("name") or "")
         if isinstance(item, dict)
         else str(item)
         for item in raw_prediction_set

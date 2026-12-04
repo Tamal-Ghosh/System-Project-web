@@ -10,6 +10,8 @@ services:
         required: false
     environment:
       E55_BUNDLE_PATH: /opt/models/dermfm
+      SEGMENTATION_PROVIDER: segformer_b2
+      SEGMENTATION_MODEL_DIR: /opt/models/segmentation
       DERMFM_DEVICE: cpu
       DERMFM_TTA: "true"
       DERMFM_XAI_TIMEOUT_SECONDS: "900"
