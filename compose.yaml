@@ -26,6 +26,7 @@ services:
       - ./backend/dermfm:/app/dermfm:ro
       - ./backend/assistant:/app/assistant:ro
       - ./backend/segmentation:/app/segmentation:ro
+      - ./backend/clinical:/app/clinical:ro
     # Loading the model is memory intensive. Avoid a reloader process in the
     # packaged local stack: source edits should be followed by a compose
     # restart, rather than terminating an active XAI request mid-calculation.

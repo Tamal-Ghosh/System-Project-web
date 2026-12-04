@@ -38,8 +38,12 @@ def evaluate_probable_next_step(
     total_malignant_score = float(malignant_metrics.get("total_malignant_score", 0.0))
 
     prediction_set = conformal.get("prediction_set", [leading_class])
-    conformal_has_high_risk = any(c in HIGH_RISK_MALIGNANCIES for c in prediction_set)
-    conformal_has_any_malignant = any(c in ALL_MALIGNANCIES for c in prediction_set)
+    prediction_set_codes = [
+        (c.get("class_code") or c.get("code") or c.get("class") or c.get("name") or "") if isinstance(c, dict) else str(c)
+        for c in prediction_set
+    ]
+    conformal_has_high_risk = any(c in HIGH_RISK_MALIGNANCIES for c in prediction_set_codes)
+    conformal_has_any_malignant = any(c in ALL_MALIGNANCIES for c in prediction_set_codes)
 
     site = str(metadata.get("site", "unknown")).lower().strip()
     is_high_risk_site = any(target in site for target in HIGH_RISK_ANATOMICAL_SITES)

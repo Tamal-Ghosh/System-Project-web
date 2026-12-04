@@ -56,7 +56,6 @@ export function StabilityModuleView() {
   if (!image) {
     return (
       <>
-        <h2 style={{ margin: 0 }}>Prediction stability</h2>
         <div className="advanced-unavailable" style={{ marginTop: 18 }}>
           <h3>No lesion image loaded in this session</h3>
           <p>Please upload a dermoscopic image in the Dashboard before running diagnostic prediction stability analysis.</p>
@@ -110,7 +109,6 @@ export function StabilityModuleView() {
     <div className="stability-container" style={{ marginTop: 0 }}>
       {/* Title + Compact Clinician Guide Toggle on Right */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <h2 style={{ margin: 0 }}>Prediction stability</h2>
         <button
           type="button"
           onClick={() => setShowGuide(!showGuide)}
