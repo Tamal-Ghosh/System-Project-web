@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   CheckCircle2,
   FileText,
   Globe,
@@ -72,20 +71,8 @@ export function SettingsPage() {
 
   return (
     <div className="reports-page workspace-narrow">
-      <div className="clinical-page-heading">
-        <div>
-          <div className="eyebrow">{isBn ? 'ওয়ার্কস্পেস কনফিগারেশন' : 'Workspace preferences'}</div>
-          <h1>{isBn ? 'সেটিংস (Settings)' : 'Settings'}</h1>
-          <p>
-            {isBn
-              ? 'প্রোফাইল, থিম, ভাষা, নিরাপত্তা এবং রিপোর্টের পছন্দসমূহ নিয়ন্ত্রণ করুন।'
-              : 'Manage your profile, appearance, security, and report export preferences.'}
-          </p>
-        </div>
-      </div>
-
       {/* 1. My Profile */}
-      <section className="settings-card">
+      <Link to="/profile" className="settings-card" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
         <div className="settings-card__header">
           <div className="settings-card__title-group">
             <span className="disclosure-icon"><UserRound size={20} /></span>
@@ -94,11 +81,8 @@ export function SettingsPage() {
               <p>{settings.defaultClinician || (isBn ? 'ক্লিনিশিয়ান প্রোফাইল' : 'Clinician Profile')} · {settings.clinicianDesignation}</p>
             </div>
           </div>
-          <Link to="/profile" className="button button--primary">
-            {isBn ? 'প্রোফাইল পেজে যান' : 'Go to Profile'} <ArrowRight size={15} />
-          </Link>
         </div>
-      </section>
+      </Link>
 
       {/* 2. Appearance & Language */}
       <section className="settings-card">

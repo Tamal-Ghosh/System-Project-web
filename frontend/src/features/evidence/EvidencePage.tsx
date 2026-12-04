@@ -38,15 +38,6 @@ export function EvidencePage() {
 
   return (
     <div className="model-validation-page" style={{ padding: '24px 28px', maxWidth: '1280px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {/* Header Row */}
-      <div className="clinical-page-heading" style={{ margin: 0, paddingBottom: '4px' }}>
-        <div>
-          <h1 style={{ fontSize: '26px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-            Model Evidence
-          </h1>
-        </div>
-      </div>
-
       {/* Main Tabbed Container Styled like Inspector Tabs */}
       <div className="evidence-tabs-shell" style={{
         background: '#ffffff',

@@ -50,6 +50,12 @@ export function ImageWorkspace({
   const svg = useRef<SVGSVGElement>(null)
   const { patientName, setPatientName, patientId, setPatientId, age, setAge, sex, setSex, site, setSite, tool, setTool, region, setRegion, history, setHistory, zoom, setZoom, view, setView } = useAnalysisSession()
   const [draft, setDraft] = useState<Region | null>(null)
+  const [dragState, setDragState] = useState<{
+    startPoint: Point
+    originPoints: Point[]
+    originBounds: { x: number; y: number; width: number; height: number }
+    kind: Region['kind']
+  } | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [exactPreview, setExactPreview] = useState<string | null>(null)
   const [previewError, setPreviewError] = useState('')
@@ -86,20 +92,64 @@ export function ImageWorkspace({
     if (event.button !== 0 || !image || view !== 'original') return
     const p = point(event); if (!p) return
     event.currentTarget.setPointerCapture(event.pointerId)
+
+    if (region && bounds && p.x >= bounds.x && p.x <= bounds.x + bounds.width && p.y >= bounds.y && p.y <= bounds.y + bounds.height) {
+      setDragState({
+        startPoint: p,
+        originPoints: region.points,
+        originBounds: bounds,
+        kind: region.kind,
+      })
+      setDraft(region)
+      return
+    }
+
+    if (!region && geom.clippedPercentage > 0.5) {
+      const fx = effectiveX + geom.x
+      const fy = effectiveY + geom.y
+      if (p.x >= fx && p.x <= fx + geom.w && p.y >= fy && p.y <= fy + geom.h) {
+        const framePoints: Point[] = [{ x: fx, y: fy }, { x: fx + geom.w, y: fy + geom.h }]
+        setDragState({
+          startPoint: p,
+          originPoints: framePoints,
+          originBounds: { x: fx, y: fy, width: geom.w, height: geom.h },
+          kind: 'rectangle',
+        })
+        setDraft({ kind: 'rectangle', points: framePoints })
+        return
+      }
+    }
+
     setDraft({ kind: tool, points: [p, p] })
   }
   function move(event: PointerEvent<SVGSVGElement>) {
-    if (!draft) return
+    if (!draft || !image) return
     const p = point(event); if (!p) return
+    if (dragState) {
+      const dx = Math.max(-dragState.originBounds.x, Math.min(image.width - (dragState.originBounds.x + dragState.originBounds.width), p.x - dragState.startPoint.x))
+      const dy = Math.max(-dragState.originBounds.y, Math.min(image.height - (dragState.originBounds.y + dragState.originBounds.height), p.y - dragState.startPoint.y))
+      setDraft({
+        kind: dragState.kind,
+        points: dragState.originPoints.map(pt => ({ x: pt.x + dx, y: pt.y + dy })),
+      })
+      return
+    }
     setDraft(previous => previous ? { ...previous, points: previous.kind === 'rectangle' ? [previous.points[0], p] : [...previous.points, p] } : null)
   }
   function end(event: PointerEvent<SVGSVGElement>) {
     if (!draft || !image) return
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+    if (dragState) {
+      setHistory(previous => [...previous, region])
+      setRegion(draft)
+      setDraft(null)
+      setDragState(null)
+      return
+    }
     const p = point(event)
     const next = p ? { ...draft, points: draft.kind === 'rectangle' ? [draft.points[0], p] : [...draft.points, p] } : draft
-    const bounds = regionBounds(next, image.width, image.height)
-    if (bounds.width >= 2 && bounds.height >= 2) { setHistory(previous => [...previous, region]); setRegion(next) }
+    const nextBounds = regionBounds(next, image.width, image.height)
+    if (nextBounds.width >= 2 && nextBounds.height >= 2) { setHistory(previous => [...previous, region]); setRegion(next) }
     setDraft(null)
   }
   function reset() { setHistory(previous => [...previous, region]); setRegion(null); setView('original'); setZoom(1) }
@@ -361,7 +411,7 @@ export function ImageWorkspace({
             ) : view === 'crop' ? (
               <img className="region-preview" src={preview ?? image.src} alt="Selected region crop before model preprocessing" />
             ) : (
-              <svg className="image-selection-canvas" ref={svg} viewBox={`${image.width * (1 - 1 / zoom) / 2} ${image.height * (1 - 1 / zoom) / 2} ${image.width / zoom} ${image.height / zoom}`} preserveAspectRatio="xMidYMid meet" aria-label="Image region selection canvas" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDraft(null)}>
+              <svg className="image-selection-canvas" ref={svg} viewBox={`${image.width * (1 - 1 / zoom) / 2} ${image.height * (1 - 1 / zoom) / 2} ${image.width / zoom} ${image.height / zoom}`} preserveAspectRatio="xMidYMid meet" aria-label="Image region selection canvas" style={{ cursor: dragState ? 'grabbing' : (region || geom.clippedPercentage > 0.5) ? 'grab' : 'crosshair' }} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={() => { setDraft(null); setDragState(null) }}>
                 <image href={image.src} width={image.width} height={image.height} />
                 {active && bounds && (active.kind === 'rectangle' ? <rect x={bounds.x} y={bounds.y} width={bounds.width} height={bounds.height} fill="#00968818" stroke="#009688" strokeWidth={2} vectorEffect="non-scaling-stroke" /> : <path d={path} fill="#00968818" stroke="#009688" strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
                 <g id="input-image-segmentation-layer" />

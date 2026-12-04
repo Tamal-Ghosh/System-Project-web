@@ -3548,3 +3548,371 @@ button:disabled { opacity: 1; color: #718398; background: #edf2f6; border-color:
 :root[data-theme="dark"] .settings-card--accent {
   background: var(--sage-light);
 }
+
+/* ==========================================
+   MODERN DARK THEME - GLOBAL COMPATIBILITY
+   ========================================== */
+
+:root[data-theme="dark"] {
+  --bg: #0B1120;
+  --panel: #111827;
+  --panel-2: #1E293B;
+  --panel-hover: #263449;
+  --line: #334155;
+
+  --ink: #F1F5F9;
+  --muted: #94A3B8;
+
+  --accent: #38BDF8;
+  --accent-soft: rgba(56, 189, 248, 0.12);
+
+  --success: #34D399;
+  --warning: #FBBF24;
+  --danger: #FB7185;
+}
+
+/* ==========================================
+   1. MAIN PANELS & CONTENT SURFACES
+   ========================================== */
+
+:root[data-theme="dark"] .evidence-tabs-shell,
+:root[data-theme="dark"] .evidence-tabs-shell > nav,
+:root[data-theme="dark"] .segmentation-panel,
+:root[data-theme="dark"] .meta-bar,
+:root[data-theme="dark"] .patient-meta-grid {
+  background: var(--panel) !important;
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
+}
+
+/* White inline-styled panels */
+
+:root[data-theme="dark"] .clinical-viewport .viewport-stage
+[style*="background: rgb(255, 255, 255)"],
+:root[data-theme="dark"] .clinical-viewport .viewport-stage
+[style*="background: #ffffff"],
+:root[data-theme="dark"] .model-validation-page
+[style*="background: rgb(255, 255, 255)"],
+:root[data-theme="dark"] .model-validation-page
+[style*="background: #ffffff"],
+:root[data-theme="dark"] .advanced-analysis-page
+[style*="background: rgb(255, 255, 255)"],
+:root[data-theme="dark"] .advanced-analysis-page
+[style*="background: #ffffff"],
+:root[data-theme="dark"] .reports-page
+[style*="background: rgb(255, 255, 255)"],
+:root[data-theme="dark"] .reports-page
+[style*="background: #ffffff"] {
+  background: var(--panel) !important;
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
+}
+
+/* ==========================================
+   2. LIGHT BACKGROUND OVERRIDES
+   ========================================== */
+
+:root[data-theme="dark"] .bg-white,
+:root[data-theme="dark"] [style*="background: #ffffff"],
+:root[data-theme="dark"] [style*="background: rgb(255, 255, 255)"],
+:root[data-theme="dark"] [style*="background-color: #ffffff"],
+:root[data-theme="dark"] [style*="background-color: rgb(255, 255, 255)"] {
+  background: var(--panel) !important;
+  background-color: var(--panel) !important;
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
+}
+
+:root[data-theme="dark"] .bg-slate-50,
+:root[data-theme="dark"] .bg-slate-100,
+:root[data-theme="dark"] [style*="background: #f8fafc"],
+:root[data-theme="dark"] [style*="background: rgb(248, 250, 252)"],
+:root[data-theme="dark"] [style*="background: #f1f5f9"],
+:root[data-theme="dark"] [style*="background: rgb(241, 245, 249)"] {
+  background: var(--panel-2) !important;
+  background-color: var(--panel-2) !important;
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
+}
+
+/* Hover surfaces */
+
+:root[data-theme="dark"] .hover\:bg-slate-50:hover,
+:root[data-theme="dark"] .hover\:bg-slate-100:hover {
+  background: var(--panel-hover) !important;
+}
+
+/* ==========================================
+   3. TEXT COLORS
+   ========================================== */
+
+/* Primary text */
+
+:root[data-theme="dark"] .text-\[\#14243b\],
+:root[data-theme="dark"] .text-\[\#0f172a\],
+:root[data-theme="dark"] .text-slate-700,
+:root[data-theme="dark"] .text-slate-800,
+:root[data-theme="dark"] .text-slate-900,
+:root[data-theme="dark"] [style*="color: #0f172a"],
+:root[data-theme="dark"] [style*="color: #1e293b"],
+:root[data-theme="dark"] [style*="color: #14243b"],
+:root[data-theme="dark"] [style*="color: #334155"] {
+  color: var(--ink) !important;
+}
+
+/* Secondary text */
+
+:root[data-theme="dark"] .text-slate-400,
+:root[data-theme="dark"] .text-slate-500,
+:root[data-theme="dark"] .text-slate-600,
+:root[data-theme="dark"] [style*="color: #475569"],
+:root[data-theme="dark"] [style*="color: #64748b"] {
+  color: var(--muted) !important;
+}
+
+/* ==========================================
+   4. INPUTS, SELECTS & TEXTAREAS
+   ========================================== */
+
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea {
+  background-color: var(--panel-2) !important;
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder {
+  color: #64748B !important;
+}
+
+:root[data-theme="dark"] input:focus,
+:root[data-theme="dark"] select:focus,
+:root[data-theme="dark"] textarea:focus {
+  border-color: var(--accent) !important;
+  outline-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--accent-soft) !important;
+}
+
+/* ==========================================
+   5. TABS & NAVIGATION
+   ========================================== */
+
+:root[data-theme="dark"] .evidence-tabs-shell button,
+:root[data-theme="dark"] .evidence-tabs-shell a {
+  color: var(--muted);
+}
+
+:root[data-theme="dark"] .evidence-tabs-shell button:hover,
+:root[data-theme="dark"] .evidence-tabs-shell a:hover {
+  background: var(--panel-hover);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .evidence-tabs-shell button[aria-selected="true"],
+:root[data-theme="dark"] .evidence-tabs-shell button.active {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+
+/* ==========================================
+   6. BORDERS & DIVIDERS
+   ========================================== */
+
+:root[data-theme="dark"] hr,
+:root[data-theme="dark"] .border,
+:root[data-theme="dark"] [class*="border-slate-200"],
+:root[data-theme="dark"] [class*="border-slate-300"] {
+  border-color: var(--line) !important;
+}
+
+/* ==========================================
+   7. WARNING & STATUS PANELS
+   ========================================== */
+
+/* Warning */
+
+:root[data-theme="dark"] [style*="background: #fffbeb"],
+:root[data-theme="dark"] [style*="background: rgb(255, 251, 235)"] {
+  background: rgba(245, 158, 11, 0.12) !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+  color: #FCD34D !important;
+}
+
+/* Success */
+
+:root[data-theme="dark"] .bg-green-50,
+:root[data-theme="dark"] .bg-emerald-50 {
+  background: rgba(16, 185, 129, 0.12) !important;
+  border-color: rgba(52, 211, 153, 0.3) !important;
+  color: #6EE7B7 !important;
+}
+
+/* Error */
+
+:root[data-theme="dark"] .bg-red-50,
+:root[data-theme="dark"] .bg-rose-50 {
+  background: rgba(244, 63, 94, 0.12) !important;
+  border-color: rgba(251, 113, 133, 0.3) !important;
+  color: #FDA4AF !important;
+}
+
+/* Info */
+
+:root[data-theme="dark"] .bg-blue-50,
+:root[data-theme="dark"] .bg-sky-50 {
+  background: rgba(56, 189, 248, 0.10) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  color: #7DD3FC !important;
+}
+
+/* ==========================================
+   8. TABLES
+   ========================================== */
+
+:root[data-theme="dark"] table {
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+:root[data-theme="dark"] thead,
+:root[data-theme="dark"] th {
+  background: var(--panel-2) !important;
+  color: var(--ink) !important;
+  border-color: var(--line) !important;
+}
+
+:root[data-theme="dark"] td {
+  border-color: var(--line) !important;
+}
+
+:root[data-theme="dark"] tbody tr:hover {
+  background: var(--panel-hover) !important;
+}
+
+/* ==========================================
+   9. AUTHENTICATION PAGES
+   ========================================== */
+
+:root[data-theme="dark"] .auth-page,
+:root[data-theme="dark"] .login-page,
+:root[data-theme="dark"] .register-page {
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .auth-page input,
+:root[data-theme="dark"] .login-page input,
+:root[data-theme="dark"] .register-page input {
+  background: var(--panel-2) !important;
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
+}
+
+/* ==========================================
+   10. SCROLLBAR
+   ========================================== */
+
+:root[data-theme="dark"] * {
+  scrollbar-color: #475569 var(--panel);
+}
+
+:root[data-theme="dark"] ::selection {
+  background: rgba(56, 189, 248, 0.3);
+  color: #F8FAFC;
+}
+
+/* Additional dark theme overrides for Calibration cards, Evidence cards, and shorthand #fff */
+:root[data-theme="dark"] .calibration-stat-grid,
+:root[data-theme="dark"] .calibration-stat,
+:root[data-theme="dark"] .calibration-card,
+:root[data-theme="dark"] .reliability-card,
+:root[data-theme="dark"] .evidence-card,
+:root[data-theme="dark"] .metric-card,
+:root[data-theme="dark"] .summary-card,
+:root[data-theme="dark"] [style*="background: #fff"],
+:root[data-theme="dark"] [style*="background-color: #fff"] {
+  background: var(--panel) !important;
+  background-color: var(--panel) !important;
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
+}
+
+/* Targeted dark theme fixes for viewport, crop sensitivity, reports error, calibration, table rows, and login page */
+:root[data-theme="dark"] .clinical-viewport,
+:root[data-theme="dark"] .clinical-viewport-inner,
+:root[data-theme="dark"] .viewport-stage,
+:root[data-theme="dark"] .reports-page > div,
+:root[data-theme="dark"] .advanced-content > div,
+:root[data-theme="dark"] .calibration-panel > div,
+:root[data-theme="dark"] .calibration-panel > div > div {
+  background: var(--panel) !important;
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
+}
+
+:root[data-theme="dark"] tbody tr,
+:root[data-theme="dark"] tbody tr:nth-child(even),
+:root[data-theme="dark"] tbody tr:nth-child(odd) {
+  background: var(--panel) !important;
+  color: var(--ink) !important;
+}
+
+:root[data-theme="dark"] tbody tr:nth-child(even) {
+  background: var(--panel-2) !important;
+}
+
+:root[data-theme="dark"] .min-h-screen,
+:root[data-theme="dark"] .bg-gray-50,
+:root[data-theme="dark"] .bg-gray-100 {
+  background: var(--bg) !important;
+  background-color: var(--bg) !important;
+  color: var(--ink) !important;
+}
+
+/* Comprehensive dark theme variable & component overrides */
+:root[data-theme="dark"] {
+  --white: #111827;
+  --surface: #111827;
+  --card: #111827;
+  --border: #334155;
+}
+
+:root[data-theme="dark"] .button--secondary,
+:root[data-theme="dark"] .clinical-meta-row,
+:root[data-theme="dark"] .patient-meta-row,
+:root[data-theme="dark"] .crop-sensitivity-panel > div,
+:root[data-theme="dark"] .subgroup-panel > div,
+:root[data-theme="dark"] .subgroup-panel .grid > div {
+  background: var(--panel) !important;
+  background-color: var(--panel) !important;
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
+}
+
+:root[data-theme="dark"] td,
+:root[data-theme="dark"] th,
+:root[data-theme="dark"] td *,
+:root[data-theme="dark"] th * {
+  color: var(--ink);
+}
+
+/* Final dark theme polish for auth tabs, patient metadata bar, action buttons, prediction hero, and CDS cards */
+:root[data-theme="dark"] .auth-tabs,
+:root[data-theme="dark"] .clinical-meta,
+:root[data-theme="dark"] .meta-grid,
+:root[data-theme="dark"] .clinical-actions button:not(.button--primary),
+:root[data-theme="dark"] .leading-class-card,
+:root[data-theme="dark"] .prediction-hero,
+:root[data-theme="dark"] .cds-card,
+:root[data-theme="dark"] .cds-header,
+:root[data-theme="dark"] .cds-footer,
+:root[data-theme="dark"] .cds-checklist-item,
+:root[data-theme="dark"] .checklist-item {
+  background: var(--panel-2) !important;
+  background-color: var(--panel-2) !important;
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
+}

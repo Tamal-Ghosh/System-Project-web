@@ -74,14 +74,6 @@ export function ReportsPage() {
 
   return (
     <div className="reports-page">
-      <div className="clinical-page-heading">
-        <div>
-          <div className="eyebrow">Clinical documents</div>
-          <h1>Reports</h1>
-          <p>Latest 5 saved reports with patient details and analysis summary.</p>
-        </div>
-      </div>
-
       <div style={{ position: 'relative', marginBottom: '18px' }}>
         <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', opacity: 0.6 }} />
         <input
