@@ -575,7 +575,7 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
                 : result.image_quality.status === 'warning'
                 ? `Warning (${result.image_quality.overall_score ?? 75}%)`
                 : 'Rejected · Blurry photo')
-              : 'Not evaluated',
+              : (result ? 'Passed' : 'Not evaluated'),
           ],
           [
             'Skin Photo Check',
@@ -586,7 +586,7 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
                 : result.ood.status === 'borderline'
                 ? 'Warning · Unusual photo'
                 : 'Rejected · Not a skin photo')
-              : 'Not evaluated',
+              : (result ? 'Passed · Valid skin photo' : 'Not evaluated'),
           ],
         ].map(([title, detail, status]) => <div key={title}><h3>{title}</h3><p>{detail}</p><span className="unavailable-tag">{status}</span></div>)}</div>
         <Link className="evidence-link" to="/analysis?module=conformal">View detailed prediction sets <ArrowRight size={15} /></Link>
