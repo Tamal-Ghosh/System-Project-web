@@ -289,7 +289,6 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
     })}</nav>
     <div id="inspector-content" className="inspector-content" aria-label={tab}>
       {tab === 'Classification' && <>
-        <div className="inspector-section-heading"><div className="eyebrow">Prediction review</div><h2>Classification</h2><p>Review the leading result, then explore alternatives.</p></div>
         {result ? (
           <>
             <ClassificationSummary key={result.analysis_id} result={result} />
@@ -300,11 +299,6 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
         {!result && <p className="inspector-disclosure"><Info size={15} />Class scores are model outputs, not a confirmed diagnosis.</p>}
       </>}
       {tab === 'XAI' && <>
-        <div className="inspector-section-heading">
-          <div className="eyebrow">Explainable AI (XAI)</div>
-          <h2>Explain the prediction</h2>
-          <p>Pixel-level Integrated Gradients & Shapley feature sensitivity for clinical inspection.</p>
-        </div>
         {!result ? <Unavailable icon={Fingerprint} title="Analysis required" text="Complete an analysis before requesting an explanation." /> : <>
           {/* Disclosure of Single-Fold Explanation vs Ensemble */}
           <div className="xai-stability-banner">
@@ -573,7 +567,6 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
         <p className="inspector-disclosure"><Info size={15} />Attribution describes individual model fold behavior; it does not establish clinical correctness or ground-truth histology.</p>
       </>}
       {tab === 'Uncertainty' && <>
-        <div className="inspector-section-heading"><div className="eyebrow">Know the limitations</div><h2>Uncertainty & quality</h2><p>Signals to review, not a single trust score.</p></div>
         <div className="uncertainty-rows">{[
           ['Predictive uncertainty', 'Normalized entropy / top-two margin', result ? `${result.uncertainty.normalized_entropy.toFixed(3)} / ${(result.uncertainty.top_two_margin*100).toFixed(1)} percentage points` : 'Not computed'],
           ['Probability calibration', result?.calibration?.reason || 'Calibration status for this model and input policy', result ? (result.calibration?.applied ? `Temperature scaled · T=${result.calibration.temperature?.toFixed(3)}` : 'Not applied') : 'Not computed'],

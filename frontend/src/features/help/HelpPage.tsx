@@ -13,18 +13,6 @@ export function HelpPage() {
 
   return (
     <div className="reports-page workspace-narrow">
-      <div className="clinical-page-heading">
-        <div>
-          <div className="eyebrow">{isBn ? 'ব্যবহারবিধি ও ক্লিনিক্যাল গাইড' : 'Documentation & clinical guidance'}</div>
-          <h1>{isBn ? 'সাহায্য (Help)' : 'Help'}</h1>
-          <p>
-            {isBn
-              ? 'ক্লিনিক্যাল ওয়ার্কফ্লো, এআই রেজাল্ট বোঝা, ছবির মানদণ্ড, FAQ এবং নিরাপত্তা নির্দেশিকা।'
-              : 'Workflow guide, AI result interpretation, image quality rules, FAQs, and safety limitations.'}
-          </p>
-        </div>
-      </div>
-
       {/* 1. How to Use */}
       <section className="settings-card">
         <div className="settings-card__header">

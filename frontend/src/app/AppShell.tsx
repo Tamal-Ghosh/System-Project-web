@@ -1,17 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, Link } from 'react-router-dom'
-import { Activity, ChevronLeft, Menu, X } from 'lucide-react'
+import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom'
+import { Activity, ChevronLeft, LogOut, Menu, X } from 'lucide-react'
 import { navigation } from './navigation'
 import { ProfileLink } from '../components/ui/ProfileLink'
 import { FloatingAssistant } from '../features/assistant/FloatingAssistant'
+import { useAuth } from '../features/auth/AuthContext'
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+  const navigate = useNavigate()
+  const { logout } = useAuth()
   const mobileToggle = useRef<HTMLButtonElement>(null)
   const drawer = useRef<HTMLElement>(null)
   const current = navigation.find(item => location.pathname.startsWith(item.to))?.label ?? (location.pathname.startsWith('/cases/') ? 'Analysis' : 'Workspace')
+
+  async function handleSignOut() {
+    await logout()
+    navigate('/login', { replace: true })
+  }
 
   useEffect(() => {
     setMobileOpen(false)
@@ -56,12 +64,13 @@ export function AppShell() {
         {['Workspace', 'Project'].map(section => <div className="nav-group" key={section}>
           <div className="nav-caption sidebar-label">{section}</div>
           {navigation.filter(item => item.section === section).map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`} title={label}><Icon size={19} strokeWidth={1.7} aria-hidden="true" /><span className="sidebar-label">{label}</span></NavLink>)}
+          {section === 'Project' && <button type="button" className="nav-link" onClick={handleSignOut} title="Sign Out"><LogOut size={19} strokeWidth={1.7} aria-hidden="true" /><span className="sidebar-label">Sign Out</span></button>}
         </div>)}
       </nav>
       <div className="sidebar-bottom"><button className="collapse-button" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}><ChevronLeft size={18} className={collapsed ? 'rotate-icon' : ''} /><span className="sidebar-label">Collapse sidebar</span></button></div>
     </aside>
     <div className="app-main" inert={mobileOpen}>
-      <header className="topbar"><div className="topbar-context"><button ref={mobileToggle} className="icon-button mobile-toggle" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen}><Menu size={21} /></button>{current === 'Dashboard' ? <h1 className="dashboard-title">{current}</h1> : <span className="breadcrumb"><strong>{current}</strong></span>}</div><ProfileLink /></header>
+      <header className="topbar"><div className="topbar-context"><button ref={mobileToggle} className="icon-button mobile-toggle" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen}><Menu size={21} /></button><h1 className="dashboard-title">{current === 'Analysis' ? 'Advanced analysis' : current}</h1></div><ProfileLink /></header>
       <main id="main-content" tabIndex={-1}><Outlet /></main>
       <FloatingAssistant />
     </div>

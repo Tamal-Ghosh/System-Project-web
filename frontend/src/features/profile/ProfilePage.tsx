@@ -129,12 +129,6 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <header className="mb-2">
-        <h1 className="!text-[34px] !font-bold tracking-tight text-[#14243b]">
-          Doctor Profile
-        </h1>
-      </header>
-
       {error && (
         <div
           role="alert"
