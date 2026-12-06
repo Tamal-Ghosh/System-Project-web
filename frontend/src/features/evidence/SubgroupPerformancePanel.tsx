@@ -862,13 +862,12 @@ export function SubgroupPerformancePanel() {
           WebkitOverflowScrolling: 'touch',
           paddingBottom: '4px',
         }}>
-          <table style={{ width: '100%', minWidth: '780px', borderCollapse: 'collapse', fontSize: '13.5px' }}>
+          <table style={{ width: '100%', minWidth: '560px', borderCollapse: 'collapse', fontSize: '13.5px' }}>
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
                 <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>Body Location</th>
-                <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>AI Status (কী অবস্থা)</th>
-                <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>Reason (কেন এমন)</th>
-                <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>Doctor Action (কী করা উচিত)</th>
+                <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>AI Status</th>
+                <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>Reason</th>
               </tr>
             </thead>
             <tbody>
@@ -930,11 +929,6 @@ export function SubgroupPerformancePanel() {
                       {isLow
                         ? `Only ${item.n} cases tested (very few sample images)`
                         : `Tested on ${item.n} patient cases (sufficient sample size)`}
-                    </td>
-                    <td style={{ padding: '12px 14px', color: isLow ? '#92400e' : '#0f172a', fontWeight: isLow ? 650 : 500, lineHeight: 1.5 }}>
-                      {isLow
-                        ? 'Do NOT trust AI "Benign" score alone. Perform dermoscopy & biopsy.'
-                        : 'Safe to use as supportive decision advice alongside routine examination.'}
                     </td>
                   </tr>
                 )

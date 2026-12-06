@@ -101,8 +101,14 @@ export function SegmentationPanel({ image }: { image: LocalImage }) {
     {reason && <p className="seg-workbench-message" role="status">{reason}</p>}
     {hasMask && <div className="seg-workbench-content">
       <div className="seg-toolbar">
-        <div className="seg-edit-group segmentation-tools" role="group" aria-label="Mask editing tools">
-          {(['view','paint','erase'] as const).map(value=>{const Icon=value==='view'?MousePointer2:value==='paint'?Paintbrush:Eraser;return <button key={value} type="button" disabled={busy || !visible} aria-pressed={tool===value} onClick={()=>setTool(value)}><Icon size={16} />{value==='view'?'View':value==='paint'?'Add to mask':'Erase'}</button>})}
+        <div className="seg-toolbar-left">
+          <div className="seg-edit-group segmentation-tools" role="group" aria-label="Mask editing tools">
+            {(['view','paint','erase'] as const).map(value=>{const Icon=value==='view'?MousePointer2:value==='paint'?Paintbrush:Eraser;return <button key={value} type="button" disabled={busy || !visible} aria-pressed={tool===value} onClick={()=>setTool(value)}><Icon size={16} />{value==='view'?'View':value==='paint'?'Add to mask':'Erase'}</button>})}
+          </div>
+          <div className="seg-display-toggle segmentation-tools" role="group" aria-label="Mask display">
+            <button type="button" aria-pressed={display==='overlay'} onClick={()=>{setDisplay('overlay');setVisible(true)}}><Layers size={15} />Overlay</button>
+            <button type="button" aria-pressed={display==='binary'} onClick={()=>{setDisplay('binary');setVisible(true)}}><Contrast size={15} />Black &amp; white mask</button>
+          </div>
         </div>
         <div className="seg-history-group segmentation-tools" role="group" aria-label="Mask edit history">
           <button type="button" disabled={busy || !undo.current.length} onClick={()=>{const previous=undo.current.pop();if(previous){mask.current.getContext('2d')!.putImageData(previous,0,0);setRevision(n=>n+1)}}}><Undo2 size={16} />Undo</button>
@@ -110,10 +116,6 @@ export function SegmentationPanel({ image }: { image: LocalImage }) {
         </div>
       </div>
       <div className="seg-display-row">
-        <div className="seg-display-toggle segmentation-tools" role="group" aria-label="Mask display">
-          <button type="button" aria-pressed={display==='overlay'} onClick={()=>{setDisplay('overlay');setVisible(true)}}><Layers size={15} />Overlay</button>
-          <button type="button" aria-pressed={display==='binary'} onClick={()=>{setDisplay('binary');setVisible(true)}}><Contrast size={15} />Black &amp; white mask</button>
-        </div>
         <span className="seg-mask-legend">{display==='binary'?<><i className="seg-swatch-white" />Masked region<i className="seg-swatch-black" />Background</>:<><i className="seg-swatch-teal" />Mask overlay</>}</span>
       </div>
       <div className="seg-adjustments">

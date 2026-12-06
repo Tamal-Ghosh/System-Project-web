@@ -32,6 +32,7 @@ interface Props {
   onFile: (file: File) => void
   onClear: () => void
   onStartClassification?: () => void
+  onCancelClassification?: () => void
   isClassifying?: boolean
   hasStartedClassification?: boolean
 }
@@ -43,6 +44,7 @@ export function ImageWorkspace({
   onFile,
   onClear,
   onStartClassification,
+  onCancelClassification,
   isClassifying = false,
   hasStartedClassification = false,
 }: Props) {
@@ -533,17 +535,6 @@ export function ImageWorkspace({
 
       {image && (
         <div className="viewport-overlay-controls" role="region" aria-label="Image analysis actions">
-          <button
-            type="button"
-            className="viewport-action-btn viewport-action-btn--secondary"
-            onClick={() => input.current?.click()}
-            disabled={loading}
-            title="Upload another dermoscopic image"
-          >
-            <Upload size={15} />
-            <span>Upload image</span>
-          </button>
-
           <div className="patient-inputs patient-inputs--inline" role="group" aria-label="Patient details for classification">
             <label>Patient name<input name="patientName" type="text" maxLength={120} value={patientName} onChange={event => setPatientName(event.target.value)} placeholder="Full name" autoComplete="off" /></label>
             <label>Patient ID<input name="patientId" type="text" maxLength={40} value={patientId} onChange={event => setPatientId(event.target.value)} placeholder="PT-000123" autoComplete="off" /></label>
@@ -552,35 +543,59 @@ export function ImageWorkspace({
             <label>Lesion location<select name="site" value={site} onChange={event => setSite(event.target.value)}>{lesionLocations.map(location => <option key={location.value} value={location.value}>{location.label}</option>)}</select></label>
           </div>
 
-          <button
-            type="button"
-            className="viewport-action-btn viewport-action-btn--danger"
-            onClick={onClear}
-            title="Remove current image"
-          >
-            <Trash2 size={15} />
-            <span>Remove</span>
-          </button>
+          <div className="viewport-action-row">
+            <button
+              type="button"
+              className="viewport-action-btn viewport-action-btn--secondary"
+              onClick={() => input.current?.click()}
+              disabled={loading}
+              title="Upload another dermoscopic image"
+            >
+              <Upload size={15} />
+              <span>Upload image</span>
+            </button>
 
-          <button
-            type="button"
-            className={`viewport-action-btn viewport-action-btn--primary ${isClassifying ? 'is-loading' : ''}`}
-            onClick={onStartClassification}
-            disabled={isClassifying}
-            title={hasStartedClassification ? 'Re-run classification analysis' : 'Start classification analysis'}
-          >
-            {isClassifying ? (
-              <>
-                <span className="button-spinner" aria-hidden="true" />
-                <span>Classifying…</span>
-              </>
-            ) : (
-              <>
-                <ScanLine size={15} />
-                <span>{hasStartedClassification ? 'Re-run classification' : 'Start classification'}</span>
-              </>
+            <button
+              type="button"
+              className="viewport-action-btn viewport-action-btn--danger"
+              onClick={onClear}
+              title="Remove current image"
+            >
+              <Trash2 size={15} />
+              <span>Remove</span>
+            </button>
+
+            <button
+              type="button"
+              className={`viewport-action-btn viewport-action-btn--primary ${isClassifying ? 'is-loading' : ''}`}
+              onClick={onStartClassification}
+              disabled={isClassifying}
+              title={hasStartedClassification ? 'Re-run classification analysis' : 'Start classification analysis'}
+            >
+              {isClassifying ? (
+                <>
+                  <span className="button-spinner" aria-hidden="true" />
+                  <span>Classifying…</span>
+                </>
+              ) : (
+                <>
+                  <ScanLine size={15} />
+                  <span>{hasStartedClassification ? 'Re-run classification' : 'Start classification'}</span>
+                </>
+              )}
+            </button>
+
+            {isClassifying && onCancelClassification && (
+              <button
+                type="button"
+                className="viewport-action-btn viewport-action-btn--danger"
+                onClick={onCancelClassification}
+                title="Cancel running classification"
+              >
+                <span>Cancel</span>
+              </button>
             )}
-          </button>
+          </div>
         </div>
       )}
     </div>

@@ -167,7 +167,7 @@ export function AuthPage({ initialMode = 'signin' }: { initialMode?: AuthMode })
                   : 'text-[#5a6d86] hover:text-[#14243b]'
               }`}
             >
-              Register Doctor
+              Register
             </button>
           </div>
 

@@ -169,7 +169,7 @@ export function AssistantPanel({ visible = true, wide, onToggleWide, onClose }: 
     } catch (failure) { if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'The answer could not be completed. Please retry.') }
     finally { if (!controller.signal.aborted) setBusy(false) }
   }
-  return <section ref={panelRef} className="assistant-panel" style={{ position: 'relative' }} aria-label="AI Assistant">
+  return <section ref={panelRef} className="assistant-panel" style={{ position: 'relative' }} aria-label="DermaAssist">
     {selectionPopup && (
       <button
         type="button"
@@ -185,7 +185,7 @@ export function AssistantPanel({ visible = true, wide, onToggleWide, onClose }: 
         <Reply size={13} /> Quote
       </button>
     )}
-    <header className="assistant-heading"><div className="assistant-title"><span className="assistant-avatar"><Bot size={21} /></span><div><h2>AI Assistant</h2><p>Review the result. Explore the evidence.</p></div></div><div className="assistant-heading-actions">
+    <header className="assistant-heading"><div className="assistant-title"><span className="assistant-avatar"><Bot size={21} /></span><div><h2>DermaAssist</h2><p>Review the result. Explore the evidence.</p></div></div><div className="assistant-heading-actions">
       {!!visibleMessages.length && <button type="button" className="icon-button" onClick={copyTranscript} aria-label="Copy chat summary" title="Copy chat summary">{copiedTranscript ? <Check size={16} /> : <Copy size={16} />}</button>}
       {!!visibleMessages.length && <button type="button" className="icon-button" onClick={clearChat} aria-label="Clear chat" title="Clear chat"><Trash2 size={16} /></button>}
       {onToggleWide && <button type="button" className="icon-button assistant-resize" onClick={onToggleWide} aria-label={wide ? 'Compact chat' : 'Expand chat'}>{wide ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>}

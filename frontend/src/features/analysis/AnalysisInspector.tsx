@@ -1,6 +1,5 @@
 import { ClassificationSummary } from './ClassificationSummary'
 import { XaiEvaluation } from './XaiEvaluation'
-import { ProbableNextStepCard } from './ProbableNextStepCard'
 import type { ClassificationResult, ExplanationResponse } from '../../services/classification'
 import { evaluateConformalSet, requestExplanation } from '../../services/classification'
 import { useAnalysisSession } from './AnalysisSession'
@@ -266,6 +265,12 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
       setXaiStage('')
     }
   }
+  function cancelExplanation() {
+    explanationController.current?.abort()
+    setBusy(false)
+    setStage('')
+    setXaiStage('')
+  }
   return <section className="analysis-inspector" aria-label="Analysis results and evidence">
     <nav className="inspector-tabs" aria-label="Evidence sections">{tabs.map(({ label, icon: Icon }) => {
       const isDisabled = isOodResult && label !== 'Classification'
@@ -274,21 +279,13 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
     <div id="inspector-content" className="inspector-content" aria-label={tab}>
       {tab === 'Classification' && <>
         {result ? (
-          <>
-            <ClassificationSummary key={result.analysis_id} result={result} />
-            <ProbableNextStepCard result={result} />
-          </>
+          <ClassificationSummary key={result.analysis_id} result={result} />
         ) : <><Unavailable icon={BarChart3} title="No classification yet" text={hasImage ? 'Your image is ready for review. Model inference will appear here once the backend is connected.' : 'Add an image on the left to prepare an analysis.'} />
         <div className="inspector-provenance"><div><span>Model</span><strong>Not connected</strong></div><div><span>Result</span><strong>Not available</strong></div></div></>}
         {!result && <p className="inspector-disclosure"><Info size={15} />Class scores are model outputs, not a confirmed diagnosis.</p>}
       </>}
       {tab === 'XAI' && <>
         {!result ? <Unavailable icon={Fingerprint} title="Analysis required" text="Complete an analysis before requesting an explanation." /> : <>
-          {/* Disclosure of Single-Fold Explanation vs Ensemble */}
-          <div className="xai-stability-banner">
-            <strong>ℹ️ Model Explanation Disclosure:</strong> Final classification uses all {result.ensemble.member_count} folds. Visual XAI uses <strong>AttnLRP</strong> on <strong>Fold {fold}</strong>.
-          </div>
-
           <div className="xai-controls">
             <label>Target class
               <select value={target || result.leading_class} onChange={event => setTarget(event.target.value)}>
@@ -296,12 +293,12 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
               </select>
             </label>
           </div>
-          <button type="button" className="primary-button" disabled={busy || evaluationBusy || !image} onClick={runExplanation}>
-            {busy ? `${STAGE_LABEL[stage] || 'Explaining…'} (${elapsed}s)` : 'Explain with AttnLRP'}
-          </button>
-          {busy && <p role="status" className="inspector-disclosure">
-            {STAGE_LABEL[stage] || 'Computing XAI attributions on CPU…'}
-          </p>}
+          <div className="xai-action-row">
+            <button type="button" className="primary-button" disabled={busy || evaluationBusy || !image} onClick={runExplanation}>
+              {busy ? `${STAGE_LABEL[stage] || 'Explaining…'} (${elapsed}s)` : 'Explain with AttnLRP'}
+            </button>
+            {busy && <button type="button" className="secondary-button" onClick={cancelExplanation}>Cancel</button>}
+          </div>
           {message && <p role="alert" className="inspector-disclosure">{message}</p>}
 
           {explanation?.status === 'ok' && (explanation.results || explanation.image_map) && (() => {
@@ -550,13 +547,15 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
         </>}
         <p className="inspector-disclosure"><Info size={15} />Attribution describes individual model fold behavior; it does not establish clinical correctness or ground-truth histology.</p>
       </>}
-      {tab === 'Uncertainty' && <>
+      {tab === 'Uncertainty' && (() => {
+        const setSize = result ? (result.conformal_prediction || evaluateConformalSet(result.scores, 0.95)).set_size : 0
+        return <>
         <div className="uncertainty-rows">{[
           [
             'AI Certainty',
             'How sure the model is about the top result',
             result
-              ? `${result.uncertainty.top_two_margin >= 0.25 ? 'High certainty' : result.uncertainty.top_two_margin >= 0.1 ? 'Moderate certainty' : 'Low certainty'} · ${(result.conformal_prediction || evaluateConformalSet(result.scores, 0.95)).set_size} possible conditions`
+              ? `${result.uncertainty.top_two_margin >= 0.25 ? 'High certainty' : result.uncertainty.top_two_margin >= 0.1 ? 'Moderate certainty' : 'Low certainty'} · ${setSize} possible ${setSize === 1 ? 'condition' : 'conditions'}`
               : 'Not computed',
           ],
           [
@@ -590,7 +589,8 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
           ],
         ].map(([title, detail, status]) => <div key={title}><h3>{title}</h3><p>{detail}</p><span className="unavailable-tag">{status}</span></div>)}</div>
         <Link className="evidence-link" to="/analysis?module=conformal">View detailed prediction sets <ArrowRight size={15} /></Link>
-      </>}
+      </>
+      })()}
     </div>
   </section>
 }

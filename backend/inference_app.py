@@ -16,7 +16,7 @@ from functools import partial
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile, BackgroundTasks, Header, Response
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile, BackgroundTasks, Header, Response
 from assistant.sessions import CaseSessions
 from assistant.class_overviews import PostgresClassOverviews, eligible_overview
 from assistant.postgres_storage import PostgresCaseSessions, PostgresChatHistory, AssistantStorageUnavailable, assistant_database_url, storage_health
@@ -426,6 +426,11 @@ def create_app(service_factory=None):
     except Exception as exc:
         logger.warning(f"Could not load segmentation router: {exc}")
     gate = threading.Lock()
+    async def acquire_gate(request: Request):
+        while not gate.acquire(blocking=False):
+            if await request.is_disconnected():
+                raise HTTPException(499, 'Client disconnected.')
+            await asyncio.sleep(0.15)
     @app.get('/api/v1/model/reference', response_class=PlainTextResponse)
     def model_reference(version: str = Query(default='e55-multiscale-c769f025f83f3f0f', max_length=100)):
         if version != 'e55-multiscale-c769f025f83f3f0f':
@@ -645,12 +650,12 @@ def create_app(service_factory=None):
             await image.close()
 
     @app.post('/api/v1/analyses')
-    async def analyze(image: UploadFile = File(...), age: float = Form(...), sex: str = Form(...), site: str = Form("unknown"), clinical: UploadFile | None = File(None)):
+    async def analyze(request: Request, image: UploadFile = File(...), age: float = Form(...), sex: str = Form(...), site: str = Form("unknown"), clinical: UploadFile | None = File(None)):
         try: encode_metadata(age, sex, site)
         except ValueError as exc: raise HTTPException(422, str(exc)) from exc
         service = getattr(app.state, 'service', None)
         if service is None: raise HTTPException(503, 'Model unavailable. Complete the backend model setup.')
-        if not gate.acquire(blocking=False): raise HTTPException(429, 'Another analysis is running. Try again shortly.')
+        await acquire_gate(request)
         try:
             contents = await image.read(MAX_BYTES+1)
             try: decoded = decode_image(contents)
@@ -853,6 +858,7 @@ def create_app(service_factory=None):
 
     @app.post('/api/v1/stability')
     async def check_stability(
+        request: Request,
         image: UploadFile = File(...),
         age: float = Form(...),
         sex: str = Form(...),
@@ -868,8 +874,7 @@ def create_app(service_factory=None):
         service = getattr(app.state, 'service', None)
         if service is None:
             raise HTTPException(503, 'Model unavailable. Complete the backend model setup.')
-        if not gate.acquire(blocking=False):
-            raise HTTPException(429, 'Another analysis is running. Try again shortly.')
+        await acquire_gate(request)
         try:
             contents = await image.read(MAX_BYTES + 1)
             try:

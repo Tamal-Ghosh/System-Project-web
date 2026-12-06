@@ -93,11 +93,7 @@ export function XaiEvaluation({ modelVersion, inputHash, target, sources, busy, 
   const available = data && data.model_version === modelVersion && data.input_hash === inputHash && data.target_class === target
   return <section id="xai-numerical-evaluation" className="xai-evaluation" aria-label="Numerical XAI evaluation">
     <header><div><p className="eyebrow">CURRENT IMAGE</p><h3>Numerical XAI evaluation</h3></div></header>
-    <p>Evaluate the completed XAI methods for this image, metadata and target class ({target}). Results appear only after you run evaluation.</p>
-    <div className="xai-comparison-actions"><button type="button" className="primary-button" disabled={busy || running || !eligible.length} onClick={run}>{running ? 'Evaluating…' : data ? 'Re-run numerical evaluation' : 'Run numerical evaluation'}</button>{running && <button type="button" className="secondary-button" onClick={cancel}>Cancel evaluation</button>}</div>
-    {!eligible.length && <p role="status">Run a supported member XAI method for this image first. No previous benchmark results are shown.</p>}
-    {!!eligible.length && !running && !data && <p role="status">Ready: {eligible.map(s => methods.find(([key]) => key === s.method)?.[1]).join(', ')}. Evaluation runs the model again and can take several minutes per method on CPU.</p>}
-    {running && <p role="status">{stage}</p>}
+    <div className="xai-comparison-actions"><button type="button" className="primary-button" disabled={busy || running || !eligible.length} onClick={run}>{running ? (stage || 'Evaluating…') : data ? 'Re-run numerical evaluation' : 'Run numerical evaluation'}</button>{running && <button type="button" className="secondary-button" onClick={cancel}>Cancel evaluation</button>}</div>
     {error && <p role="alert">{error}</p>}
     {available && <>
       <p className="xai-scope">Current image · Target {data.target_class} · {data.scope}</p>
