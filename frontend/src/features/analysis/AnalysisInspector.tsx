@@ -1,7 +1,7 @@
 import { ClassificationSummary } from './ClassificationSummary'
 import { XaiEvaluation } from './XaiEvaluation'
 import type { ClassificationResult, ExplanationResponse } from '../../services/classification'
-import { evaluateConformalSet, requestExplanation } from '../../services/classification'
+import { evaluateConformalSet } from '../../services/classification'
 import { useAnalysisSession } from './AnalysisSession'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -46,6 +46,7 @@ function XaiPanelCard({
   imageUrl,
   view,
   opacity,
+  analysisId,
 }: {
   title: string
   subtitle: string
@@ -53,6 +54,7 @@ function XaiPanelCard({
   imageUrl: string
   view: 'overlay' | 'signed' | 'abs' | 'original'
   opacity: number
+  analysisId?: string
 }) {
   const croppedCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const heatmapCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -74,6 +76,29 @@ function XaiPanelCard({
           ctx.clearRect(0, 0, width, height)
           const c = crop ?? { x: 0, y: 0, w: imgObj.naturalWidth || width, h: imgObj.naturalHeight || height }
           ctx.drawImage(imgObj, c.x, c.y, c.w, c.h, 0, 0, width, height)
+          const heat = heatmapCanvasRef.current
+          if (analysisId && view === 'overlay' && heat) {
+            try {
+              const composite = document.createElement('canvas')
+              composite.width = width
+              composite.height = height
+              const cctx = composite.getContext('2d')
+              if (cctx) {
+                cctx.drawImage(canvas, 0, 0, width, height)
+                cctx.globalAlpha = opacity / 100
+                cctx.drawImage(heat, 0, 0, width, height)
+                cctx.globalAlpha = 1
+                const key = `xai_evidence_${analysisId}`
+                const existing = JSON.parse(localStorage.getItem(key) || '{}')
+                localStorage.setItem(key, JSON.stringify({
+                  ...existing,
+                  method: explanation.method || existing.method || 'attnlrp',
+                  targetClass: explanation.target_class || existing.targetClass,
+                  overlayDataUrl: composite.toDataURL('image/jpeg', 0.9),
+                }))
+              }
+            } catch { /* Ignore storage quota errors */ }
+          }
         }
       }
     }
@@ -138,7 +163,7 @@ function XaiPanelCard({
       }
     }
     heatCtx.putImageData(imgData, 0, 0)
-  }, [explanation, imageUrl, view])
+  }, [explanation, imageUrl, view, opacity, analysisId])
 
   return (
     <div className="xai-card">
@@ -165,111 +190,30 @@ function XaiPanelCard({
   )
 }
 
-export function AnalysisInspector({ hasImage, result, image, age, sex, site }: { hasImage: boolean; result?: ClassificationResult; image?: Blob; age?: string; sex?: string; site?: string }) {
-  const { setXaiStage, setHasXai } = useAnalysisSession()
-  const [tab, setTab] = useState('Classification')
-  const [explanation, setExplanation] = useState<ExplanationResponse | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [stage, setStage] = useState('')
-  const [target, setTarget] = useState('')
-  const [fold, setFold] = useState('0')
-  const [evaluationSources, setEvaluationSources] = useState<Record<string, ExplanationResponse>>({})
-  const [evaluationBusy, setEvaluationBusy] = useState(false)
-  const [baseline] = useState<'blur' | 'zero'>('blur')
+export function AnalysisInspector({ hasImage, result, image }: { hasImage: boolean; result?: ClassificationResult; image?: Blob; age?: string; sex?: string; site?: string }) {
+  const {
+    inspectorTab: tab, setInspectorTab: setTab,
+    xaiExplanation: explanation, xaiBusy: busy, xaiMessage: message, xaiStage: stage,
+    xaiTarget: target, setXaiTarget: setTarget,
+    xaiOpacity: opacity, setXaiOpacity: setOpacity,
+    xaiView: view, setXaiView: setView,
+    xaiStartedAt: startedAt, xaiEvaluationSources: evaluationSources,
+    xaiEvalBusy: evaluationBusy,
+    runXaiExplanation: runExplanation, cancelXaiExplanation: cancelExplanation,
+  } = useAnalysisSession()
   const [nSteps] = useState<'6' | '8' | '16'>('6')
-  const [opacity, setOpacity] = useState(65)
-  const [view, setView] = useState<'overlay' | 'signed' | 'abs' | 'original'>('overlay')
-  const [startedAt, setStartedAt] = useState(0)
   const [elapsed, setElapsed] = useState(0)
   const [imageUrl, setImageUrl] = useState('')
-  const explanationController = useRef<AbortController | null>(null)
 
   useEffect(() => { if (!image) { setImageUrl(''); return }; const url = URL.createObjectURL(image); setImageUrl(url); return () => URL.revokeObjectURL(url) }, [image])
-  useEffect(() => {
-    explanationController.current?.abort()
-    setExplanation(null)
-    setEvaluationSources({})
-    setMessage('')
-    setTarget(result?.leading_class ?? '')
-    return () => explanationController.current?.abort()
-  }, [image, age, sex, site, result])
   const isOodResult = Boolean(result?.ood?.is_ood || result?.rejection?.reasons.includes('OUT_OF_DISTRIBUTION_ANOMALY'))
   useEffect(() => { if (isOodResult) setTab('Classification') }, [isOodResult])
-  useEffect(() => { if (!busy) return; const timer = window.setInterval(() => setElapsed(Math.floor((Date.now()-startedAt)/1000)), 250); return () => window.clearInterval(timer) }, [busy, startedAt])
+  useEffect(() => { if (!busy) return; setElapsed(Math.floor((Date.now() - startedAt) / 1000)); const timer = window.setInterval(() => setElapsed(Math.floor((Date.now()-startedAt)/1000)), 250); return () => window.clearInterval(timer) }, [busy, startedAt])
   const STAGE_LABEL: Record<string, string> = {
     queued: 'Waiting in queue…',
     attnlrp: 'Computing AttnLRP (Attention + Gradient)…',
     vit_cx: 'Computing ViT-CX (Feature-Mask Perturbation)…',
     integrated_gradients: 'Computing Integrated Gradients…',
-  }
-
-  async function runExplanation() {
-    if (!image || !result || busy || evaluationBusy) return
-    const controller = new AbortController(); explanationController.current?.abort(); explanationController.current = controller
-    setBusy(true); setMessage(''); setExplanation(null); setStartedAt(Date.now()); setElapsed(0); setStage('queued'); setXaiStage('queued')
-    try {
-      const methodsToRun: ('attnlrp' | 'vit_cx')[] = ['attnlrp']
-      const collected: Record<string, ExplanationResponse> = {}
-      let lastResponse: ExplanationResponse | null = null
-      for (const m of methodsToRun) {
-        setStage(m); setXaiStage(m)
-        const res = await requestExplanation({
-          image,
-          age: age?.trim() ? Number(age) : result.metadata.age,
-          sex: sex || result.metadata.sex || 'unknown',
-          site: site || result.metadata.site || 'unknown',
-          targetClass: target || result.leading_class, fold: Number(fold),
-          method: m, baseline, nSteps: Number(nSteps), includeMetadata: true, signal: controller.signal,
-          analysisId: result.analysis_id,
-          assistantAccessToken: result.assistant_access_token ?? undefined,
-        }, (s) => { setStage(s); setXaiStage(s) })
-        if (res.status === 'unavailable') {
-          setMessage(res.reason === 'busy' ? 'Explanation service is busy. Please try again.' : `Explanation unavailable: ${res.reason ?? 'unknown reason'}`)
-          return
-        }
-        if (res.input_hash !== result.input_hash) {
-          setMessage('Explanation does not match current analysis.')
-          return
-        }
-        collected[m] = res
-        lastResponse = res
-      }
-      if (methodsToRun.length > 1 && lastResponse) {
-        setExplanation({ ...lastResponse, method: 'all', results: collected })
-      } else if (lastResponse) {
-        setExplanation(lastResponse)
-      }
-      setEvaluationSources(prev => ({ ...prev, ...collected }))
-      setFold(String(lastResponse?.fold ?? fold))
-      const primary = collected.attnlrp || lastResponse
-      if (primary?.status === 'ok' && primary.image_map?.data) {
-        setHasXai(true)
-        try {
-          localStorage.setItem(
-            `xai_evidence_${result.analysis_id}`,
-            JSON.stringify({
-              method: primary.method || 'attnlrp',
-              targetClass: primary.target_class || target || result.leading_class,
-              maskData: primary.image_map.data,
-            })
-          )
-        } catch { /* Ignore storage quota errors */ }
-      }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      setMessage(error instanceof Error ? error.message : 'Explanation request failed.')
-    } finally {
-      setBusy(false)
-      setStage('')
-      setXaiStage('')
-    }
-  }
-  function cancelExplanation() {
-    explanationController.current?.abort()
-    setBusy(false)
-    setStage('')
-    setXaiStage('')
   }
   return <section className="analysis-inspector" aria-label="Analysis results and evidence">
     <nav className="inspector-tabs" aria-label="Evidence sections">{tabs.map(({ label, icon: Icon }) => {
@@ -397,6 +341,7 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
                         imageUrl={imageUrl}
                         view={view}
                         opacity={opacity}
+                        analysisId={result.analysis_id}
                       />
                     ))}
                   </div>
@@ -410,6 +355,7 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
                       imageUrl={imageUrl}
                       view={view}
                       opacity={opacity}
+                      analysisId={result.analysis_id}
                     />
                   ))
                 )}
@@ -540,9 +486,6 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
             target={target || result.leading_class}
             sources={Object.values(evaluationSources)}
             busy={busy}
-            onBusyChange={setEvaluationBusy}
-            analysisId={result.analysis_id}
-            assistantAccessToken={result.assistant_access_token ?? undefined}
           />
         </>}
         <p className="inspector-disclosure"><Info size={15} />Attribution describes individual model fold behavior; it does not establish clinical correctness or ground-truth histology.</p>

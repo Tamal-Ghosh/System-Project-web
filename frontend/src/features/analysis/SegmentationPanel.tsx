@@ -4,38 +4,21 @@ import type { PointerEvent } from 'react'
 import './segmentation.css'
 import type { LocalImage } from './image/useLocalImage'
 import { useAnalysisSession } from './AnalysisSession'
-import { segmentLesion, segmentationStatus } from '../../services/segmentation'
-import type { SegmentationStatus } from '../../services/segmentation'
 
 export function SegmentationPanel({ image }: { image: LocalImage }) {
-  const { site, result } = useAnalysisSession()
-  const [status, setStatus] = useState<SegmentationStatus | null>(null)
+  const {
+    result,
+    segStatus: status, segHasMask: hasMask, segVisible: visible, setSegVisible: setVisible,
+    segBusy: busy, segMessage: message, segDisplay: display, setSegDisplay: setDisplay,
+    segTool: tool, setSegTool: setTool, segBrush: brush, setSegBrush: setBrush,
+    segOpacity: opacity, setSegOpacity: setOpacity, segRevision: revision, setSegRevision: setRevision,
+    segMaskCanvas: mask, segOriginalMask: originalMask, segUndo: undo, runSegmentation,
+  } = useAnalysisSession()
   const [expanded,setExpanded]=useState(true)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [visible, setVisible] = useState(false)
-  const [hasMask, setHasMask] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const mask = useRef<HTMLCanvasElement>(document.createElement('canvas'))
-  const request = useRef<AbortController | null>(null)
-  const generation = useRef(0)
-  const [tool,setTool]=useState<'view'|'paint'|'erase'>('view')
-  const [revision,setRevision]=useState(0)
   const painting=useRef<{x:number;y:number}|null>(null)
-  const undo=useRef<ImageData[]>([])
-  const originalMask=useRef<ImageData|null>(null)
-  const [brush,setBrush]=useState(24)
-  const [opacity,setOpacity]=useState(45)
-  const [display,setDisplay]=useState<'overlay'|'binary'>('overlay')
   const preview=useRef<HTMLDivElement>(null)
   const oversized = image.width * image.height > 4_000_000
-  useEffect(() => {
-    const check=new AbortController(); request.current?.abort(); generation.current++
-    undo.current=[];originalMask.current=null;painting.current=null;setDisplay('overlay');setTool('view');setStatus(null);setBusy(false);setMessage('');setVisible(false);setHasMask(false)
-    mask.current.width=image.width;mask.current.height=image.height
-    segmentationStatus(check.signal).then(setStatus).catch(()=>{if(!check.signal.aborted)setMessage('Segmentation runtime is unavailable.')})
-    return ()=>{check.abort();request.current?.abort();generation.current++}
-  },[image])
   useEffect(()=>{
     if(canvas.current){
       canvas.current.width=image.width;canvas.current.height=image.height
@@ -43,30 +26,24 @@ export function SegmentationPanel({ image }: { image: LocalImage }) {
       if(display==='overlay')context.drawImage(mask.current,0,0)
       else {const pixels=mask.current.getContext('2d')!.getImageData(0,0,image.width,image.height);for(let i=0;i<pixels.data.length;i+=4){const value=pixels.data[i+3]>127?255:0;pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=value;pixels.data[i+3]=255}context.putImageData(pixels,0,0)}
     }
-  },[image,hasMask,visible,revision,display])
+    if(hasMask && result?.analysis_id){
+      try{
+        const maxEdge=480,scale=Math.min(1,maxEdge/Math.max(image.width,image.height))
+        const composite=document.createElement('canvas');composite.width=Math.max(1,Math.round(image.width*scale));composite.height=Math.max(1,Math.round(image.height*scale))
+        const cctx=composite.getContext('2d')
+        if(cctx){
+          cctx.drawImage(image.element,0,0,composite.width,composite.height)
+          cctx.globalAlpha=opacity/100
+          cctx.drawImage(mask.current,0,0,composite.width,composite.height)
+          cctx.globalAlpha=1
+          localStorage.setItem(`seg_evidence_${result.analysis_id}`,JSON.stringify({status:'Valid',corrected:undo.current.length>0?'Yes':'No',overlayDataUrl:composite.toDataURL('image/jpeg',0.88)}))
+        }
+      }catch{ /* Ignore storage quota errors */ }
+    }
+  },[image,hasMask,visible,revision,display,opacity,result?.analysis_id])
   async function run(){
-    if(busy || oversized || !status || status.status==='unavailable')return
-    if(hasMask){setVisible(value=>!value);return}
-    const current=++generation.current;const controller=new AbortController();request.current=controller
-    setBusy(true);setMessage('')
-    try{
-      const input=document.createElement('canvas');input.width=image.width;input.height=image.height;input.getContext('2d')!.drawImage(image.element,0,0)
-      const blob=await new Promise<Blob>((resolve,reject)=>input.toBlob(value=>value?resolve(value):reject(Error('Cannot prepare image.')),'image/png'))
-      if(controller.signal.aborted)return
-      const response=await segmentLesion(blob,controller.signal,{site, analysisId: result?.analysis_id, assistantAccessToken: result?.assistant_access_token ?? undefined})
-      if(controller.signal.aborted || current!==generation.current)return
-      if(response.width!==image.width || response.height!==image.height)throw Error('Mask dimensions do not match the input image.')
-      if(response.status!=='ok'){setMessage(response.reason);return}
-      const decoded=new Image();decoded.src=`data:image/png;base64,${response.mask_png}`;await decoded.decode()
-      if(controller.signal.aborted || current!==generation.current)return
-      const context=mask.current.getContext('2d')!;context.clearRect(0,0,image.width,image.height);context.drawImage(decoded,0,0)
-      const pixels=context.getImageData(0,0,image.width,image.height)
-      let area=0
-      for(let i=0;i<pixels.data.length;i+=4){const inside=pixels.data[i]>127 && pixels.data[i+3]>0;pixels.data[i]=0;pixels.data[i+1]=166;pixels.data[i+2]=145;pixels.data[i+3]=inside?255:0;if(inside)area++}
-      context.putImageData(pixels,0,0);originalMask.current=context.getImageData(0,0,image.width,image.height);undo.current=[];setHasMask(true);setVisible(true);requestAnimationFrame(()=>preview.current?.scrollIntoView({block:'center',behavior:'smooth'}))
-      if(!area)setMessage('No mask pixels were proposed. This does not rule out a skin condition.')
-    }catch(error){if(!controller.signal.aborted)setMessage(error instanceof Error?error.message:'Segmentation failed.')}
-    finally{if(current===generation.current)setBusy(false)}
+    const created=await runSegmentation()
+    if(created)requestAnimationFrame(()=>preview.current?.scrollIntoView({block:'center',behavior:'smooth'}))
   }
   function draw(event:PointerEvent<HTMLCanvasElement>,start=false){
     if(!visible || tool==='view' || !hasMask || busy || (!start && !painting.current))return

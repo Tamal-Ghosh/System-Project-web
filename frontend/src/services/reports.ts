@@ -130,12 +130,12 @@ export function doctorReportHtml(assessment: DoctorAssessment) {
 
   const prefs = loadClinicSettings()
   const storedXai = readStoredEvidence(`xai_evidence_${assessment.analysis_id}`)
-  const hasXai = prefs.includeXaiInReport && Boolean(storedXai?.maskData || details?.xaiMethod)
+  const hasXai = prefs.includeXaiInReport && Boolean(storedXai?.overlayDataUrl || storedXai?.maskData || details?.xaiMethod)
   const xaiMethod = details?.xaiMethod || storedXai?.method || 'Integrated Gradients'
   const xaiTarget = details?.xaiTargetClass || storedXai?.targetClass || assessment.leading_class
 
   const storedSeg = readStoredEvidence(`seg_evidence_${assessment.analysis_id}`)
-  const hasSeg = prefs.includeSegInReport && Boolean(storedSeg?.maskData || details?.segStatus)
+  const hasSeg = prefs.includeSegInReport && Boolean(storedSeg?.overlayDataUrl || storedSeg?.maskData || details?.segStatus)
   const segStatus = details?.segStatus || storedSeg?.status || 'Valid'
   const segCorrected = details?.segCorrected || storedSeg?.corrected || 'No'
 
@@ -143,11 +143,15 @@ export function doctorReportHtml(assessment: DoctorAssessment) {
     ? `<img class="lesion-img" src="${escapeHtml(assessment.image_snapshot)}" alt="Lesion clinical image" />`
     : `<div class="img-empty">No lesion image attached</div>`
 
-  const xaiVisualBlock = storedXai?.maskData && assessment.image_snapshot
-    ? `<div class="xai-overlay-wrap"><img src="${escapeHtml(assessment.image_snapshot)}" alt="Lesion base" /><div class="xai-mask" style="mask-image:url(data:image/png;base64,${escapeHtml(storedXai.maskData)});-webkit-mask-image:url(data:image/png;base64,${escapeHtml(storedXai.maskData)})"></div></div>`
+  const xaiVisualBlock = storedXai?.overlayDataUrl
+    ? `<img class="lesion-img" src="${escapeHtml(storedXai.overlayDataUrl)}" alt="XAI attribution overlay" />`
+    : storedXai?.maskData && assessment.image_snapshot
+    ? `<div class="xai-overlay-wrap"><img src="${escapeHtml(assessment.image_snapshot)}" alt="Lesion base" /><img class="xai-heatmap-overlay" src="data:image/png;base64,${escapeHtml(storedXai.maskData)}" alt="XAI attribution" /></div>`
     : `<div class="img-empty">XAI attribution computed (${escapeHtml(xaiMethod)})</div>`
 
-  const segVisualBlock = storedSeg?.maskData
+  const segVisualBlock = storedSeg?.overlayDataUrl
+    ? `<img class="lesion-img" src="${escapeHtml(storedSeg.overlayDataUrl)}" alt="Lesion segmentation overlay" />`
+    : storedSeg?.maskData
     ? `<img src="data:image/png;base64,${escapeHtml(storedSeg.maskData)}" alt="Lesion segmentation overlay" />`
     : `<div class="img-empty">Segmentation mask (${escapeHtml(segStatus)})</div>`
 
@@ -309,13 +313,9 @@ export function doctorReportHtml(assessment: DoctorAssessment) {
   table.visual-tbl td.visual-text-cell { padding: 6px 0 6px 14px; }
   .visual-img-cell img { max-width: 100%; max-height: 150px; border-radius: 6px; display: block; object-fit: contain; }
   .xai-overlay-wrap { position: relative; display: inline-block; max-width: 100%; }
-  .xai-mask {
-    position: absolute; inset: 0;
-    background: linear-gradient(90deg, #182a88, #28bdd0, #ffb72b, #e72c19);
-    opacity: 0.6;
-    mask-size: 100% 100%; -webkit-mask-size: 100% 100%;
-    mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat;
-    border-radius: 6px;
+  .xai-heatmap-overlay {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; opacity: 0.65; border-radius: 6px;
   }
   .sub-head { font-size: 10pt; font-weight: 700; color: #146C70; margin-bottom: 5px; }
   .visual-text-cell .kv-line strong { color: #203047; }

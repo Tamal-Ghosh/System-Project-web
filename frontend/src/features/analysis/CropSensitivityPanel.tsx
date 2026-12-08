@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo } from 'react'
 import { ArrowLeftRight, Info, LoaderCircle } from 'lucide-react'
-import { classify, type ClassificationResult } from '../../services/classification'
+import { type ClassificationResult } from '../../services/classification'
 import { useAnalysisSession } from './AnalysisSession'
 
 type ClassScore = ClassificationResult['scores'][number]
@@ -14,20 +14,13 @@ function percent(score: number) {
 }
 
 export function CropSensitivityPanel() {
-  const { image, region, result, age, sex, site, loading } = useAnalysisSession()
-  const [fullImageResult, setFullImageResult] = useState<ClassificationResult | null>(null)
-  const [working, setWorking] = useState(false)
-  const [error, setError] = useState('')
-  const controller = useRef<AbortController | null>(null)
-
-  useEffect(() => {
-    controller.current?.abort()
-    controller.current = null
-    setFullImageResult(null)
-    setError('')
-    setWorking(false)
-    return () => controller.current?.abort()
-  }, [image, region, result, age, sex, site])
+  const {
+    image, region, result, loading,
+    cropFullImageResult: fullImageResult,
+    cropWorking: working,
+    cropError: error,
+    runCropComparison: compareWithFullImage,
+  } = useAnalysisSession()
 
   const rows = useMemo(() => {
     if (!result || !fullImageResult || result.model_version !== fullImageResult.model_version) return []
@@ -37,27 +30,6 @@ export function CropSensitivityPanel() {
       .map(item => ({ ...item, delta: item.crop - item.full }))
       .sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta))
   }, [result, fullImageResult])
-
-  async function compareWithFullImage() {
-    if (!image || !region || !result || working) return
-    const active = new AbortController()
-    controller.current?.abort()
-    controller.current = active
-    setWorking(true)
-    setError('')
-    setFullImageResult(null)
-    try {
-      const response = await classify(image.file, Number(age), sex, site, active.signal)
-      if (!active.signal.aborted) setFullImageResult(response)
-    } catch (failure) {
-      if (!active.signal.aborted) setError(failure instanceof Error ? failure.message : 'The comparison could not be completed. Please retry.')
-    } finally {
-      if (controller.current === active) {
-        controller.current = null
-        setWorking(false)
-      }
-    }
-  }
 
   const cropTop = result ? leadingScore(result.scores) : null
   const fullTop = fullImageResult ? leadingScore(fullImageResult.scores) : null

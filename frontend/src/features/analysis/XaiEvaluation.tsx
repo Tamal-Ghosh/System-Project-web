@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { requestCurrentXaiEvaluation, type ExplanationResponse } from '../../services/classification'
+import { type ExplanationResponse } from '../../services/classification'
+import { useAnalysisSession } from './AnalysisSession'
 
 type Stat = { mean: number | null; std: number | null; n: number }
 type Curve = { deletion: number[]; insertion: number[] }
@@ -59,37 +59,20 @@ function RoarKarChart({ roarKar, kind }: { roarKar: RoarKarData; kind: 'roar' | 
   </figure>
 }
 
-export function XaiEvaluation({ modelVersion, inputHash, target, sources, busy, onBusyChange, analysisId, assistantAccessToken }: {
-  modelVersion: string; inputHash: string; target: string; sources: ExplanationResponse[];
-  busy: boolean; onBusyChange: (value: boolean) => void; analysisId?: string; assistantAccessToken?: string
+export function XaiEvaluation({ modelVersion, inputHash, target, sources, busy }: {
+  modelVersion: string; inputHash: string; target: string; sources: ExplanationResponse[]; busy: boolean
 }) {
-  const [data, setData] = useState<Benchmark | null>(null)
-  const [error, setError] = useState('')
-  const [running, setRunning] = useState(false)
-  const [stage, setStage] = useState('')
-  const [baseline, setBaseline] = useState('blur')
-  const controller = useRef<AbortController | null>(null)
+  const {
+    xaiEvalData, xaiEvalBusy: running, xaiEvalStage: stage, xaiEvalError: error,
+    xaiEvalBaseline: baseline, setXaiEvalBaseline: setBaseline,
+    runXaiEvaluation, cancelXaiEvaluation: cancel,
+  } = useAnalysisSession()
+  const data = xaiEvalData as Benchmark | null
   const eligible = sources.filter(s => s.status === 'ok' && s.source_job_id && s.model_version === modelVersion && s.input_hash === inputHash && s.target_class === target && methods.some(([key]) => key === s.method))
-  const signature = eligible.map(s => s.source_job_id).sort().join(',')
-  useEffect(() => {
-    controller.current?.abort(); setData(null); setError(''); setRunning(false); setStage(''); onBusyChange(false)
-    return () => { controller.current?.abort(); onBusyChange(false) }
-  }, [signature, modelVersion, inputHash, target, onBusyChange])
-  async function run() {
+  function run() {
     if (!eligible.length || running || busy) return
-    const control = new AbortController(); controller.current?.abort(); controller.current = control
-    setData(null); setError(''); setRunning(true); setStage('Waiting for model'); onBusyChange(true)
-    try {
-      const value = await requestCurrentXaiEvaluation({ sourceJobIds: eligible.map(s => s.source_job_id!),
-        modelVersion, inputHash, target, signal: control.signal, analysisId, assistantAccessToken }, setStage) as Benchmark
-      if (control.signal.aborted) return
-      if (value.model_version !== modelVersion || value.input_hash !== inputHash || value.target_class !== target || value.status !== 'complete') throw new Error('Numerical results do not match this image, metadata or target.')
-      setData(value)
-    } catch (reason) {
-      if (!control.signal.aborted) setError(reason instanceof Error ? reason.message : 'Evaluation failed.')
-    } finally { if (controller.current === control) { setRunning(false); onBusyChange(false) } }
+    void runXaiEvaluation(eligible.map(s => s.source_job_id!), modelVersion, inputHash, target)
   }
-  function cancel() { controller.current?.abort(); setRunning(false); setStage('Cancelled'); onBusyChange(false) }
   const available = data && data.model_version === modelVersion && data.input_hash === inputHash && data.target_class === target
   return <section id="xai-numerical-evaluation" className="xai-evaluation" aria-label="Numerical XAI evaluation">
     <header><div><p className="eyebrow">CURRENT IMAGE</p><h3>Numerical XAI evaluation</h3></div></header>
