@@ -5,8 +5,6 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Database,
-  Download,
-  FileDown,
   Info,
   ShieldAlert,
   ShieldCheck,
@@ -500,27 +498,6 @@ export function SubgroupPerformancePanel() {
 
   const ageShort = patientAgeGroup.includes('>') ? '> 65 yrs' : patientAgeGroup.includes('<') ? '< 40 yrs' : '40–65 yrs'
 
-  function exportCSV() {
-    const isLow = Boolean(matchedSiteData.low_sample || matchedAgeData?.low_sample || matchedGenderData?.low_sample)
-    const siteAcc = ((matchedSiteData.metrics?.mel_sensitivity?.value ?? 0.84) * 100).toFixed(1)
-    const ageAcc = ((matchedAgeData?.metrics?.mel_sensitivity?.value ?? 0.84) * 100).toFixed(1)
-    const genderAcc = ((matchedGenderData?.metrics?.mel_sensitivity?.value ?? 0.84) * 100).toFixed(1)
-    const rows = [
-      ['Category', 'Patient Value', 'Tested Cases (N)', 'Detection / Accuracy', 'Data Reliability', 'Doctor Action Recommendation'],
-      ['Patient Age Cohort', ageShort, String(matchedAgeData?.n || ''), `${ageAcc}%`, matchedAgeData?.low_sample ? 'Limited Data' : 'High Reliability', matchedAgeData?.low_sample ? 'Extra vigilance' : 'Standard clinical protocol'],
-      ['Biological Sex', patientGender, String(matchedGenderData?.n || ''), `${genderAcc}%`, matchedGenderData?.low_sample ? 'Limited Data' : 'High Reliability', 'Standard clinical protocol'],
-      ['Lesion Anatomical Site', matchedSiteData.subgroup, String(matchedSiteData.n), `${siteAcc}%`, isLow ? 'Caution: Limited Data' : 'High Reliability', isLow ? 'Do NOT trust Benign result alone. Perform dermoscopy and biopsy if suspicious.' : 'Safe supportive second opinion alongside routine examination.'],
-    ]
-    const csvContent = 'data:text/csv;charset=utf-8,' + rows.map(e => e.map(cell => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\n')
-    const encodedUri = encodeURI(csvContent)
-    const link = document.createElement('a')
-    link.setAttribute('href', encodedUri)
-    link.setAttribute('download', `patient_reliability_${patientSite.toLowerCase().replace(/[^a-z0-9]/g, '_')}_${patientGender.toLowerCase()}.csv`)
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-  }
-
   return (
     <div className="subgroup-audit-panel" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* 1. Quick Patient Check Inputs Card */}
@@ -935,66 +912,6 @@ export function SubgroupPerformancePanel() {
               })}
             </tbody>
           </table>
-        </div>
-
-        {/* Buttons directly below the matrix table on the left side */}
-        <div className="no-print" style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-start',
-          gap: '14px',
-          marginTop: '18px',
-          paddingTop: '16px',
-          borderTop: '1px solid #f1f5f9',
-          flexWrap: 'wrap',
-        }}>
-          <button
-            type="button"
-            onClick={exportCSV}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '14px',
-              fontWeight: 650,
-              padding: '10px 18px',
-              borderRadius: '8px',
-              background: '#f0fdfa',
-              color: '#0f766e',
-              border: '1.5px solid #008579',
-              cursor: 'pointer',
-              boxShadow: '0 1px 3px rgba(0,133,121,0.08)',
-              transition: 'all 0.15s ease',
-            }}
-            title="Download patient reliability data as CSV file"
-          >
-            <Download size={16} />
-            Export Patient Report (CSV)
-          </button>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '14px',
-              fontWeight: 650,
-              padding: '10px 20px',
-              borderRadius: '8px',
-              background: '#008579',
-              color: '#ffffff',
-              border: 'none',
-              cursor: 'pointer',
-              boxShadow: '0 2px 6px rgba(0,133,121,0.2)',
-              transition: 'all 0.15s ease',
-            }}
-            title="Export or print clinical guidance summary as clean PDF"
-          >
-            <FileDown size={16} />
-            Export Summary (Print / PDF)
-          </button>
         </div>
       </div>
     </div>

@@ -19,8 +19,8 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: apiTarget,
           changeOrigin: true,
-          timeout: 300000,
-          proxyTimeout: 300000,
+          timeout: 900000,
+          proxyTimeout: 900000,
         },
         '/health': apiTarget,
       },

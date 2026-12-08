@@ -23,6 +23,7 @@ export function ImageAnalysisWorkspace() {
       onClear={() => { clear(); setPatientName(''); setPatientId(''); setAge(''); setSex(''); setSite('unknown') }} onStartClassification={handleStartClassification}
       onCancelClassification={cancelClassification}
       isClassifying={isClassifying} hasStartedClassification={!!result} />
+    {isClassifying && <p role="status">Running model analysis…</p>}
     {requestError && <p className="image-error" role="alert">{requestError}</p>}
     {result && <div ref={resultsRef} className="classification-reveal-container"><AnalysisInspector hasImage={!!image} result={result} image={analysisImage} age={age} sex={sex} site={site} /></div>}
     {image && <SegmentationPanel image={image} />}

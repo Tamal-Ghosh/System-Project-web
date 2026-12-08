@@ -14,17 +14,71 @@ import {
 import { segmentLesion, segmentationStatus, type SegmentationStatus } from '../../services/segmentation'
 import { regionBounds, type Region } from './image/geometry'
 
+const SESSION_STORAGE_KEY = 'dermascope_active_session_v1'
+
+interface SavedSessionData {
+  patientName?: string
+  patientId?: string
+  age?: string
+  sex?: string
+  site?: string
+  region?: Region | null
+  result?: ClassificationResult | null
+  reportImageSnapshot?: string | null
+  stabilityResult?: StabilityResult | null
+  inspectorTab?: string
+  xaiExplanation?: ExplanationResponse | null
+  xaiTarget?: string
+  xaiOpacity?: number
+  xaiView?: 'overlay' | 'signed' | 'abs' | 'original'
+  xaiEvaluationSources?: Record<string, ExplanationResponse>
+  xaiEvalData?: unknown | null
+  cropFullImageResult?: ClassificationResult | null
+  imageDataUrl?: string
+  imageName?: string
+  imageType?: string
+  analysisImageDataUrl?: string
+  segMaskDataUrl?: string
+  segVisible?: boolean
+}
+
+function readSavedSession(): SavedSessionData | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY)
+    return raw ? (JSON.parse(raw) as SavedSessionData) : null
+  } catch {
+    return null
+  }
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.onerror = () => reject(new Error('Failed to read blob'))
+    reader.readAsDataURL(blob)
+  })
+}
+
 function useSessionState() {
+  const initialSaved = useRef<SavedSessionData | null | undefined>(undefined)
+  if (initialSaved.current === undefined) initialSaved.current = readSavedSession()
+  const saved = initialSaved.current
+
   const source = useLocalImage()
-  const [patientName, setPatientName] = useState('')
-  const [patientId, setPatientId] = useState('')
-  const [age, setAge] = useState('')
-  const [sex, setSex] = useState('')
-  const [site, setSite] = useState('unknown')
-  const [result, setResult] = useState<ClassificationResult | null>(null)
+  const restoringImageRef = useRef(Boolean(saved?.imageDataUrl))
+  const [imageDataUrl, setImageDataUrl] = useState<string>(saved?.imageDataUrl || '')
+  const [analysisImageDataUrl, setAnalysisImageDataUrl] = useState<string>(saved?.analysisImageDataUrl || '')
+  const [segMaskDataUrl, setSegMaskDataUrl] = useState<string>(saved?.segMaskDataUrl || '')
+  const [patientName, setPatientName] = useState(saved?.patientName || '')
+  const [patientId, setPatientId] = useState(saved?.patientId || '')
+  const [age, setAge] = useState(saved?.age || '')
+  const [sex, setSex] = useState(saved?.sex || '')
+  const [site, setSite] = useState(saved?.site || 'unknown')
+  const [result, setResult] = useState<ClassificationResult | null>(saved?.result ?? null)
   const [analysisImage, setAnalysisImage] = useState<Blob | undefined>()
-  const [reportImageSnapshot, setReportImageSnapshot] = useState<string | null>(null)
-  const [stabilityResult, setStabilityResult] = useState<StabilityResult | null>(null)
+  const [reportImageSnapshot, setReportImageSnapshot] = useState<string | null>(saved?.reportImageSnapshot ?? null)
+  const [stabilityResult, setStabilityResult] = useState<StabilityResult | null>(saved?.stabilityResult ?? null)
   const [stabilityBusy, setStabilityBusy] = useState(false)
   const [stabilityError, setStabilityError] = useState('')
   const [stabilityMode, setStabilityMode] = useState<'fast' | 'ensemble'>('fast')
@@ -34,24 +88,24 @@ function useSessionState() {
   const [isClassifying, setIsClassifying] = useState(false)
   const [classificationError, setClassificationError] = useState('')
   const classificationController = useRef<AbortController | null>(null)
-  const [cropFullImageResult, setCropFullImageResult] = useState<ClassificationResult | null>(null)
+  const [cropFullImageResult, setCropFullImageResult] = useState<ClassificationResult | null>(saved?.cropFullImageResult ?? null)
   const [cropWorking, setCropWorking] = useState(false)
   const [cropError, setCropError] = useState('')
   const cropController = useRef<AbortController | null>(null)
   const [xaiStage, setXaiStage] = useState('')
-  const [hasXai, setHasXai] = useState(false)
-  const [inspectorTab, setInspectorTab] = useState('Classification')
-  const [xaiExplanation, setXaiExplanation] = useState<ExplanationResponse | null>(null)
+  const [hasXai, setHasXai] = useState(Boolean(saved?.xaiExplanation))
+  const [inspectorTab, setInspectorTab] = useState(saved?.inspectorTab || 'Classification')
+  const [xaiExplanation, setXaiExplanation] = useState<ExplanationResponse | null>(saved?.xaiExplanation ?? null)
   const [xaiBusy, setXaiBusy] = useState(false)
   const [xaiMessage, setXaiMessage] = useState('')
-  const [xaiTarget, setXaiTarget] = useState('')
+  const [xaiTarget, setXaiTarget] = useState(saved?.xaiTarget || '')
   const [xaiFold, setXaiFold] = useState('0')
-  const [xaiOpacity, setXaiOpacity] = useState(65)
-  const [xaiView, setXaiView] = useState<'overlay' | 'signed' | 'abs' | 'original'>('overlay')
+  const [xaiOpacity, setXaiOpacity] = useState(saved?.xaiOpacity ?? 65)
+  const [xaiView, setXaiView] = useState<'overlay' | 'signed' | 'abs' | 'original'>(saved?.xaiView || 'overlay')
   const [xaiStartedAt, setXaiStartedAt] = useState(0)
-  const [xaiEvaluationSources, setXaiEvaluationSources] = useState<Record<string, ExplanationResponse>>({})
+  const [xaiEvaluationSources, setXaiEvaluationSources] = useState<Record<string, ExplanationResponse>>(saved?.xaiEvaluationSources ?? {})
   const xaiController = useRef<AbortController | null>(null)
-  const [xaiEvalData, setXaiEvalData] = useState<unknown | null>(null)
+  const [xaiEvalData, setXaiEvalData] = useState<unknown | null>(saved?.xaiEvalData ?? null)
   const [xaiEvalBusy, setXaiEvalBusy] = useState(false)
   const [xaiEvalStage, setXaiEvalStage] = useState('')
   const [xaiEvalError, setXaiEvalError] = useState('')
@@ -79,29 +133,80 @@ function useSessionState() {
   const assistantRestore = useRef<AbortController | null>(null)
   const inputVersion = useRef(0)
   const [tool, setTool] = useState<'rectangle' | 'freehand'>('rectangle')
-  const [region, setRegion] = useState<Region | null>(null)
+  const [region, setRegion] = useState<Region | null>(saved?.region ?? null)
   const [history, setHistory] = useState<(Region | null)[]>([])
   const [zoom, setZoom] = useState(1)
   const [view, setView] = useState<'original' | 'crop' | 'model'>('original')
+
   useEffect(() => {
+    const s = initialSaved.current
+    if (!s?.imageDataUrl) return
+    fetch(s.imageDataUrl)
+      .then(r => r.blob())
+      .then(blob => {
+        source.load(new File([blob], s.imageName || 'lesion.png', { type: s.imageType || blob.type || 'image/png' }))
+      })
+      .catch(() => { restoringImageRef.current = false })
+    if (s.analysisImageDataUrl) {
+      fetch(s.analysisImageDataUrl)
+        .then(r => r.blob())
+        .then(blob => setAnalysisImage(blob))
+        .catch(() => {})
+    }
+  }, [])
+
+  useEffect(() => {
+    if (restoringImageRef.current) {
+      if (!source.image) return
+      restoringImageRef.current = false
+      previousInput.current = [source.image, region, patientName, patientId, age, sex, site]
+      const check = new AbortController()
+      segMaskCanvas.current.width = source.image.width
+      segMaskCanvas.current.height = source.image.height
+      segmentationStatus(check.signal).then(setSegStatus).catch(() => {
+        if (!check.signal.aborted) setSegMessage('Segmentation runtime is unavailable.')
+      })
+      const savedMask = initialSaved.current?.segMaskDataUrl
+      if (savedMask) {
+        const img = new Image()
+        img.onload = () => {
+          const ctx = segMaskCanvas.current.getContext('2d')
+          if (ctx) {
+            ctx.clearRect(0, 0, source.image!.width, source.image!.height)
+            ctx.drawImage(img, 0, 0, source.image!.width, source.image!.height)
+            segOriginalMask.current = ctx.getImageData(0, 0, source.image!.width, source.image!.height)
+            setSegHasMask(true)
+            setSegVisible(initialSaved.current?.segVisible ?? true)
+            setSegRevision(n => n + 1)
+          }
+        }
+        img.src = savedMask
+      }
+      return () => { check.abort() }
+    }
     stabilityController.current?.abort()
     stabilityController.current = null
     setRegion(null); setHistory([]); setZoom(1); setView('original')
     setStabilityResult(null); setStabilityBusy(false); setStabilityError(''); setStabilityStartedAt(null)
     const check = new AbortController(); segController.current?.abort(); segGeneration.current++
     segUndo.current = []; segOriginalMask.current = null
-    setSegDisplay('overlay'); setSegTool('view'); setSegStatus(null); setSegBusy(false); setSegMessage(''); setSegVisible(false); setSegHasMask(false)
+    setSegDisplay('overlay'); setSegTool('view'); setSegStatus(null); setSegBusy(false); setSegMessage(''); setSegVisible(false); setSegHasMask(false); setSegMaskDataUrl('')
     if (source.image) {
+      blobToDataUrl(source.image.file).then(setImageDataUrl).catch(() => {})
       segMaskCanvas.current.width = source.image.width
       segMaskCanvas.current.height = source.image.height
       segmentationStatus(check.signal).then(setSegStatus).catch(() => {
         if (!check.signal.aborted) setSegMessage('Segmentation runtime is unavailable.')
       })
+    } else {
+      setImageDataUrl('')
     }
     return () => { check.abort() }
   }, [source.image])
+
   const previousInput = useRef([source.image, region, patientName, patientId, age, sex, site])
   useEffect(() => {
+    if (restoringImageRef.current) return
     const next = [source.image, region, patientName, patientId, age, sex, site]
     if (next.every((value, index) => value === previousInput.current[index])) return
     previousInput.current = next
@@ -117,6 +222,7 @@ function useSessionState() {
     setXaiEvalData(null); setXaiEvalBusy(false); setXaiEvalStage(''); setXaiEvalError('')
     forgetAssistantCase()
   }, [source.image, region, patientName, patientId, age, sex, site])
+
   useEffect(() => {
     if (!result) return
     inputVersion.current++
@@ -125,6 +231,41 @@ function useSessionState() {
     setXaiTarget(prev => prev || result.leading_class)
     setAssistantCase(result); setAssistantRestoreError(''); rememberAssistantCase(result)
   }, [result])
+
+  useEffect(() => {
+    if (!source.image && !result) return
+    const payload: SavedSessionData = {
+      patientName, patientId, age, sex, site, region, result, reportImageSnapshot,
+      stabilityResult, inspectorTab, xaiExplanation, xaiTarget, xaiOpacity, xaiView,
+      xaiEvaluationSources, xaiEvalData, cropFullImageResult,
+      imageDataUrl, imageName: source.image?.name, imageType: source.image?.file.type,
+      analysisImageDataUrl, segMaskDataUrl, segVisible,
+    }
+    try { sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload)) } catch { /* Ignore quota errors */ }
+  }, [
+    source.image, imageDataUrl, analysisImageDataUrl, segMaskDataUrl, segVisible,
+    patientName, patientId, age, sex, site, region, result, reportImageSnapshot,
+    stabilityResult, inspectorTab, xaiExplanation, xaiTarget, xaiOpacity, xaiView,
+    xaiEvaluationSources, xaiEvalData, cropFullImageResult,
+  ])
+
+  useEffect(() => {
+    if (!analysisImage) { setAnalysisImageDataUrl(''); return }
+    blobToDataUrl(analysisImage).then(setAnalysisImageDataUrl).catch(() => {})
+  }, [analysisImage])
+
+  useEffect(() => {
+    if (!segHasMask) { setSegMaskDataUrl(''); return }
+    try { setSegMaskDataUrl(segMaskCanvas.current.toDataURL('image/png')) } catch { /* Ignore */ }
+  }, [segHasMask, segRevision])
+
+  function clearSession() {
+    restoringImageRef.current = false
+    try { sessionStorage.removeItem(SESSION_STORAGE_KEY) } catch { /* Ignore */ }
+    setImageDataUrl(''); setAnalysisImageDataUrl(''); setSegMaskDataUrl('')
+    source.clear()
+  }
+
   useEffect(() => {
     const controller = new AbortController(), version = inputVersion.current
     assistantRestore.current = controller
@@ -401,6 +542,7 @@ function useSessionState() {
 
   return {
     ...source,
+    clear: clearSession,
     assistantCase, assistantRestoring, assistantRestoreError,
     retryAssistantRestore: () => setRestoreAttempt(value => value + 1),
     patientName, setPatientName, patientId, setPatientId, age, setAge, sex, setSex, site, setSite,
