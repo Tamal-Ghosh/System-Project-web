@@ -13,21 +13,21 @@ function AuthLoadingScreen() {
 }
 
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth()
+  const { user, hasCachedSession, loading } = useAuth()
   const location = useLocation()
 
   if (loading) return <AuthLoadingScreen />
-  if (!user) {
+  if (!user && !hasCachedSession) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />
   }
   return <>{children}</>
 }
 
 export function PublicOnlyRoute({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth()
+  const { user, hasCachedSession, loading } = useAuth()
 
   if (loading) return <AuthLoadingScreen />
-  if (user) {
+  if (user || hasCachedSession) {
     return <Navigate to="/dashboard" replace />
   }
   return <>{children}</>

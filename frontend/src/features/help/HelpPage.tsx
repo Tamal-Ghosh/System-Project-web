@@ -142,8 +142,8 @@ export function HelpPage() {
             <p>When running on CPU, the 5-fold DermFM ensemble with Test-Time Augmentation (TTA) evaluates multiple views for higher accuracy.</p>
           </details>
           <details className="help-faq">
-            <summary>Why are only 5 reports shown in Reports?</summary>
-            <p>The database automatically retains the 5 most recently saved clinical reports. You can edit, search, or download any of them as PDF.</p>
+            <summary>Why are only 10 reports shown in Reports?</summary>
+            <p>The database automatically retains the 10 most recently saved clinical reports. You can edit, search, or download any of them as PDF.</p>
           </details>
           <details className="help-faq">
             <summary>What if XAI or Segmentation does not appear in the PDF report?</summary>

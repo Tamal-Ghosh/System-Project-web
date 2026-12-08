@@ -520,7 +520,7 @@ export function ImageWorkspace({
             Selected crop
           </button>
           <button disabled={!image} className={view === 'model' ? 'selected' : ''} aria-pressed={view === 'model'} onClick={() => setView('model')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <span>AI View (224 × 224)</span>
+            <span>Model View (224 × 224)</span>
             {geom.clippedPercentage > 0.5 && (
               <span style={{ fontSize: '11px', background: '#fef3c7', color: '#b45309', border: '1px solid #fcd34d', padding: '1px 6px', borderRadius: '999px', fontWeight: 700 }}>
                 ⚠️ Margin alert

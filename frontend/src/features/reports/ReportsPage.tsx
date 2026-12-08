@@ -1,29 +1,38 @@
 import { AlertCircle, Download, FileText, LoaderCircle, Pencil, Search, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { deleteAssessment, getAssessments } from '../../services/assessments'
+import { deleteAssessment, getAssessments, getCachedReports, subscribeReports } from '../../services/assessments'
 import type { DoctorAssessment } from '../../services/assessments'
 import { doctorReportHtml, downloadReportPdf, openPrintableReport } from '../../services/reports'
 
 export function ReportsPage() {
   const navigate = useNavigate()
-  const [reports, setReports] = useState<DoctorAssessment[]>([])
+  const [reports, setReports] = useState<DoctorAssessment[]>(() => getCachedReports())
   const [query, setQuery] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => getCachedReports().length === 0)
   const [error, setError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<DoctorAssessment | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
 
   useEffect(() => {
+    const unsubscribe = subscribeReports(rows => {
+      setReports(rows.slice(0, 10))
+      setLoading(false)
+    })
     const controller = new AbortController()
     getAssessments(controller.signal)
-      .then(rows => setReports(rows.slice(0, 5)))
+      .then(rows => setReports(rows.slice(0, 10)))
       .catch(failure => {
-        if (failure?.name !== 'AbortError') setError(failure instanceof Error ? failure.message : 'Reports could not be loaded.')
+        if (failure?.name !== 'AbortError' && getCachedReports().length === 0) {
+          setError(failure instanceof Error ? failure.message : 'Reports could not be loaded.')
+        }
       })
       .finally(() => setLoading(false))
-    return () => controller.abort()
+    return () => {
+      unsubscribe()
+      controller.abort()
+    }
   }, [])
 
   async function handleDownload(report: DoctorAssessment) {
