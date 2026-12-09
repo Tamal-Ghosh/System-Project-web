@@ -3,7 +3,6 @@ import {
   HelpCircle,
   Image,
   Mail,
-  ShieldAlert,
   Sparkles,
 } from 'lucide-react'
 import { loadClinicSettings } from '../../services/settings'
@@ -20,7 +19,6 @@ export function HelpPage() {
             <span className="disclosure-icon"><BookOpen size={20} /></span>
             <div>
               <h2>{isBn ? '১. ব্যবহারবিধি (How to Use)' : '1. How to Use'}</h2>
-              <p>{isBn ? 'ছবি আপলোড থেকে PDF রিপোর্ট তৈরি পর্যন্ত ৪টি ধাপ' : 'End-to-end clinical workflow from image upload to PDF report'}</p>
             </div>
           </div>
         </div>
@@ -64,7 +62,6 @@ export function HelpPage() {
             <span className="disclosure-icon"><Sparkles size={20} /></span>
             <div>
               <h2>{isBn ? '২. এআই রেজাল্ট বোঝার নিয়ম (Understanding AI Results)' : '2. Understanding AI Results'}</h2>
-              <p>{isBn ? 'Classification, XAI, Segmentation এবং Uncertainty সিগন্যাল' : 'How to read Classification, XAI, Segmentation, and Uncertainty outputs'}</p>
             </div>
           </div>
         </div>
@@ -104,7 +101,6 @@ export function HelpPage() {
             <span className="disclosure-icon"><Image size={20} /></span>
             <div>
               <h2>{isBn ? '৩. ছবির মানদণ্ড (Image Guidelines)' : '3. Image Guidelines'}</h2>
-              <p>{isBn ? 'সঠিক বিশ্লেষণের জন্য ফরম্যাট ও কোয়ালিটি নিয়মাবলী' : 'Supported file formats and capture quality requirements'}</p>
             </div>
           </div>
         </div>
@@ -136,7 +132,6 @@ export function HelpPage() {
             <span className="disclosure-icon"><HelpCircle size={20} /></span>
             <div>
               <h2>{isBn ? '৪. সাধারণ প্রশ্ন ও সাপোর্ট (FAQs & Support)' : '4. FAQs & Support'}</h2>
-              <p>{isBn ? 'সচরাচর জিজ্ঞাসিত প্রশ্ন, ট্রাবলশুটিং ও সাপোর্ট যোগাযোগ' : 'Common questions, troubleshooting tips, and support contact'}</p>
             </div>
           </div>
         </div>
@@ -147,8 +142,8 @@ export function HelpPage() {
             <p>When running on CPU, the 5-fold DermFM ensemble with Test-Time Augmentation (TTA) evaluates multiple views for higher accuracy.</p>
           </details>
           <details className="help-faq">
-            <summary>Why are only 5 reports shown in Reports?</summary>
-            <p>The database automatically retains the 5 most recently saved clinical reports. You can edit, search, or download any of them as PDF.</p>
+            <summary>Why are only 10 reports shown in Reports?</summary>
+            <p>The database automatically retains the 10 most recently saved clinical reports. You can edit, search, or download any of them as PDF.</p>
           </details>
           <details className="help-faq">
             <summary>What if XAI or Segmentation does not appear in the PDF report?</summary>
@@ -159,25 +154,6 @@ export function HelpPage() {
             <span><strong>Contact Support:</strong> DermaScope Clinical Engineering Team · support@dermascope.local</span>
           </div>
         </div>
-      </section>
-
-      {/* 5. AI Limitations & Safety */}
-      <section className="settings-card settings-card--accent">
-        <div className="settings-card__header">
-          <div className="settings-card__title-group">
-            <span className="disclosure-icon"><ShieldAlert size={20} /></span>
-            <div>
-              <h2 style={{ color: 'var(--color-sage)' }}>{isBn ? '৫. এআই সীমাবদ্ধতা ও নিরাপত্তা (AI Limitations & Safety)' : '5. AI Limitations & Safety'}</h2>
-              <p>{isBn ? 'মডেল সীমাবদ্ধতা, OOD সতর্কতা ও ক্লিনিক্যাল রিভিউ নির্দেশিকা' : 'Model boundaries, out-of-distribution warnings, and clinical review obligations'}</p>
-            </div>
-          </div>
-        </div>
-        <div className="settings-card__divider" />
-        <ul style={{ margin: 0, paddingLeft: '18px', display: 'grid', gap: '7px', fontSize: '13.5px' }}>
-          <li><strong>Model Limitations:</strong> AI scores are uncalibrated class probabilities and must never be used as a standalone medical diagnosis.</li>
-          <li><strong>OOD Warnings:</strong> Out-of-distribution inputs (non-skin images, tattoos, heavy ink markings, severe blur) can produce unreliable outputs.</li>
-          <li><strong>Clinical Review Requirement:</strong> Every case requires independent clinician evaluation, patient history, and biopsy/histopathology when clinically indicated.</li>
-        </ul>
       </section>
     </div>
   )

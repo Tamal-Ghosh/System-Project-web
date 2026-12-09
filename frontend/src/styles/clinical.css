@@ -137,6 +137,10 @@ button:disabled { opacity: 1; color: #718398; background: #edf2f6; border-color:
 .xai-controls select { min-width: 0; height: 36px; border: 1px solid var(--color-line); border-radius: 6px; padding: 0 8px; background: white; color: #243b53; }
 .analysis-inspector .primary-button { width: 100%; min-height: 38px; border: 0; border-radius: 6px; background: #087f73; color: white; font-weight: 600; cursor: pointer; }
 .analysis-inspector .primary-button:disabled { opacity: .55; cursor: wait; }
+.xai-action-row, .xai-comparison-actions { display: flex; align-items: center; gap: 10px; }
+.xai-action-row .primary-button, .xai-comparison-actions .primary-button { flex: 1; width: auto; }
+.analysis-inspector .secondary-button { min-height: 38px; padding: 0 14px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #334e68; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.analysis-inspector .secondary-button:hover { background: #f8fafc; border-color: #94a3b8; }
 .xai-preview { position: relative; width: min(100%, 360px); aspect-ratio: 1; overflow: hidden; border-radius: 9px; margin: 16px auto 10px; background: #0b1521; }
 .xai-grid-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0 12px; }
 @media (max-width: 560px) { .xai-grid-4 { grid-template-columns: 1fr; } }
@@ -178,10 +182,10 @@ button:disabled { opacity: 1; color: #718398; background: #edf2f6; border-color:
 .disabled-range { display: flex; flex-wrap: wrap; font-size: 13px; gap: 10px; color: #60748c; }
 .disabled-range > span { margin-left: auto; }.disabled-range input { width: 100%; accent-color: #008579; }
 .uncertainty-rows { display: grid; margin: 12px 0 18px; }
-.uncertainty-rows > div { position: relative; padding: 18px 0; border-bottom: 1px solid var(--color-line); }
-.uncertainty-rows h3 { font-size: 15px; font-weight: 600; }
-.uncertainty-rows p { font-size: 13px; color: var(--muted); margin: 4px 0 8px; }
-.unavailable-tag { border: 1px solid var(--color-line); background: #f7f9fc; border-radius: 4px; padding: 3px 7px; color: #5f738b; font-size: 12px; }
+.uncertainty-rows > div { position: relative; padding: 20px 0; border-bottom: 1px solid var(--color-line); }
+.uncertainty-rows h3 { font-size: 17px; font-weight: 600; color: var(--color-ink); }
+.uncertainty-rows p { font-size: 15px; color: var(--muted); margin: 6px 0 10px; line-height: 1.45; }
+.unavailable-tag { display: inline-block; border: 1px solid var(--color-line); background: #f7f9fc; border-radius: 6px; padding: 5px 10px; color: #5f738b; font-size: 14px; font-weight: 500; }
 .clinical-select-label { font-size: 13px; color: var(--muted); display: block; margin: 21px 0 7px; }
 .clinical-select { width: 100%; min-height: 40px; border: 1px solid var(--border-strong); background: white; color: #304a65; border-radius: 6px; font-size: 15px; padding: 9px 11px; }
 .full-width { width: 100%; }
@@ -699,13 +703,14 @@ button:disabled { opacity: 1; color: #718398; background: #edf2f6; border-color:
 .class-score strong { text-align:right; font-size:14px; }
 .inspector-provenance strong { overflow-wrap:anywhere; }
 
-.patient-inputs--inline { display:flex; flex-wrap:wrap; padding:0; border:0; border-radius:0; gap:14px; align-items:center; flex:0 1 auto; min-width:0; }
-.patient-inputs--inline label { display:flex; align-items:center; gap:8px; font-size:14px; white-space:nowrap; }
-.patient-inputs--inline input { width:96px; }
-.patient-inputs--inline input[name="patientId"] { width:140px; }
-.patient-inputs--inline input[name="patientName"] { width:180px; }
-.patient-inputs--inline select { width:138px; }
+.patient-inputs--inline { display:flex; flex-wrap:wrap; justify-content:center; padding:0; border:0; border-radius:0; gap:10px 14px; align-items:center; width:100%; min-width:0; }
+.patient-inputs--inline label { display:flex; align-items:center; gap:7px; font-size:14px; white-space:nowrap; }
+.patient-inputs--inline input { width:76px; }
+.patient-inputs--inline input[name="patientId"] { width:116px; }
+.patient-inputs--inline input[name="patientName"] { width:150px; }
+.patient-inputs--inline select { width:126px; }
 .patient-inputs--inline input,.patient-inputs--inline select { min-height:40px; padding:7px 10px; }
+.viewport-action-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px; width:100%; margin-top:4px; }
 
 @media (max-width: 600px) {
   .viewport-overlay-controls { justify-content:flex-start; }
@@ -713,7 +718,7 @@ button:disabled { opacity: 1; color: #718398; background: #edf2f6; border-color:
   .viewport-overlay-controls > .viewport-action-btn { flex:0 1 auto; min-height:44px; }
 }
 
-.patient-inputs--inline select[name="site"] { width:190px; max-width:100%; }
+.patient-inputs--inline select[name="site"] { width:160px; max-width:100%; }
 
 /* Doctor assessment, prescription and saved reviews */
 .doctor-workflow { display:grid; gap:16px; }.doctor-assessment { border:1px solid var(--color-line); border-radius:12px; background:white; overflow:hidden; }

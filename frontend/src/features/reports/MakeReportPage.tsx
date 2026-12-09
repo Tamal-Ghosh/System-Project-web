@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAnalysisSession } from '../analysis/AnalysisSession'
-import { getAssessments, saveAssessment, updateAssessment } from '../../services/assessments'
+import { getAssessments, saveAssessmentOptimistic, updateAssessmentOptimistic } from '../../services/assessments'
 import type { AssessmentDecision, DoctorAssessment, NextAction } from '../../services/assessments'
 import { parseReportDetails, serializeReportDetails } from '../../services/reports'
 import { loadClinicSettings } from '../../services/settings'
@@ -244,36 +244,29 @@ export function MakeReportPage() {
 
     const parsedDifferentials = differentials.split(',').map(value => value.trim()).filter(Boolean).slice(0, 5)
 
-    try {
-      if (isEditMode && editingReport) {
-        await updateAssessment(editingReport.id, {
-          decision,
-          confidence,
-          suspectedDiagnosis: diagnosis.trim() || activeLeadingClass,
-          differentialDiagnoses: parsedDifferentials,
-          clinicalNote: packedNote,
-          nextAction,
-        }, active.signal)
-      } else if (result) {
-        await saveAssessment(result, {
-          patientId: patientId.trim(),
-          patientName: patientName.trim(),
-          imageSnapshot: reportImageSnapshot,
-          decision,
-          confidence,
-          suspectedDiagnosis: diagnosis.trim() || result.leading_class,
-          differentialDiagnoses: parsedDifferentials,
-          clinicalNote: packedNote,
-          nextAction,
-        }, active.signal)
-      }
-      navigate('/reports')
-    } catch (failure) {
-      if (!active.signal.aborted) {
-        setSaving(false)
-        setError(failure instanceof Error ? failure.message : 'Report could not be saved.')
-      }
+    if (isEditMode && editingReport) {
+      updateAssessmentOptimistic(editingReport.id, {
+        decision,
+        confidence,
+        suspectedDiagnosis: diagnosis.trim() || activeLeadingClass,
+        differentialDiagnoses: parsedDifferentials,
+        clinicalNote: packedNote,
+        nextAction,
+      })
+    } else if (result) {
+      saveAssessmentOptimistic(result, {
+        patientId: patientId.trim(),
+        patientName: patientName.trim(),
+        imageSnapshot: reportImageSnapshot,
+        decision,
+        confidence,
+        suspectedDiagnosis: diagnosis.trim() || result.leading_class,
+        differentialDiagnoses: parsedDifferentials,
+        clinicalNote: packedNote,
+        nextAction,
+      })
     }
+    navigate('/reports')
   }
 
   return (

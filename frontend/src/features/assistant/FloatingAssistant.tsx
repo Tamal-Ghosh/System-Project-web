@@ -18,9 +18,9 @@ export function FloatingAssistant() {
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
   return <div className={`floating-assistant ${wide ? 'assistant-wide' : ''}`}>
-    <div ref={windowRef} id="assistant-window" className="assistant-window" hidden={!open} inert={!open} role="dialog" aria-modal="false" aria-label="AI Assistant chat">
+    <div ref={windowRef} id="assistant-window" className="assistant-window" hidden={!open} inert={!open} role="dialog" aria-modal="false" aria-label="DermaAssist chat">
       <AssistantPanel visible={open} wide={wide} onToggleWide={() => setWide(value => !value)} onClose={close} />
     </div>
-    <button ref={trigger} type="button" className="assistant-launcher" onClick={() => open ? close() : setOpen(true)} aria-label={open ? 'Close AI Assistant' : 'Open AI Assistant'} aria-expanded={open} aria-controls="assistant-window"><MessageSquare size={22} strokeWidth={1.7} aria-hidden="true" /></button>
+    <button ref={trigger} type="button" className="assistant-launcher" onClick={() => open ? close() : setOpen(true)} aria-label={open ? 'Close DermaAssist' : 'Open DermaAssist'} aria-expanded={open} aria-controls="assistant-window"><MessageSquare size={22} strokeWidth={1.7} aria-hidden="true" /></button>
   </div>
 }

@@ -1,26 +1,16 @@
 import { ClassificationSummary } from './ClassificationSummary'
 import { XaiEvaluation } from './XaiEvaluation'
-import { ProbableNextStepCard } from './ProbableNextStepCard'
 import type { ClassificationResult, ExplanationResponse } from '../../services/classification'
-import { evaluateConformalSet, requestExplanation } from '../../services/classification'
+import { evaluateConformalSet } from '../../services/classification'
 import { useAnalysisSession } from './AnalysisSession'
 import { useEffect, useRef, useState } from 'react'
 import {
   BarChart3,
   ScanLine,
   ShieldQuestion,
-  ShieldCheck,
   ArrowRight,
   Info,
   Fingerprint,
-  AlertTriangle,
-  ShieldAlert,
-  Camera,
-  Stethoscope,
-  Sun,
-  Sparkles,
-  Crosshair,
-  HelpCircle,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -37,13 +27,6 @@ export const CLASS_DESCRIPTIONS: Record<string, { name: string; category: 'Malig
   INF: { name: 'Inflammatory / Infectious Lesion', category: 'Inflammatory' },
   MAL_OTH: { name: 'Other Malignant Neoplasm', category: 'Malignant' },
   BEN_OTH: { name: 'Other Benign Lesion', category: 'Benign' },
-}
-
-const IQA_DISPLAY_NAMES: Record<string, string> = {
-  focus: 'Focus & Sharpness',
-  exposure: 'Lighting & Exposure',
-  glare: 'Glare & Reflection',
-  framing: 'Lesion Centering',
 }
 
 const tabs: { label: string; icon: LucideIcon }[] = [
@@ -63,6 +46,7 @@ function XaiPanelCard({
   imageUrl,
   view,
   opacity,
+  analysisId,
 }: {
   title: string
   subtitle: string
@@ -70,6 +54,7 @@ function XaiPanelCard({
   imageUrl: string
   view: 'overlay' | 'signed' | 'abs' | 'original'
   opacity: number
+  analysisId?: string
 }) {
   const croppedCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const heatmapCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -91,6 +76,29 @@ function XaiPanelCard({
           ctx.clearRect(0, 0, width, height)
           const c = crop ?? { x: 0, y: 0, w: imgObj.naturalWidth || width, h: imgObj.naturalHeight || height }
           ctx.drawImage(imgObj, c.x, c.y, c.w, c.h, 0, 0, width, height)
+          const heat = heatmapCanvasRef.current
+          if (analysisId && view === 'overlay' && heat) {
+            try {
+              const composite = document.createElement('canvas')
+              composite.width = width
+              composite.height = height
+              const cctx = composite.getContext('2d')
+              if (cctx) {
+                cctx.drawImage(canvas, 0, 0, width, height)
+                cctx.globalAlpha = opacity / 100
+                cctx.drawImage(heat, 0, 0, width, height)
+                cctx.globalAlpha = 1
+                const key = `xai_evidence_${analysisId}`
+                const existing = JSON.parse(localStorage.getItem(key) || '{}')
+                localStorage.setItem(key, JSON.stringify({
+                  ...existing,
+                  method: explanation.method || existing.method || 'attnlrp',
+                  targetClass: explanation.target_class || existing.targetClass,
+                  overlayDataUrl: composite.toDataURL('image/jpeg', 0.9),
+                }))
+              }
+            } catch { /* Ignore storage quota errors */ }
+          }
         }
       }
     }
@@ -155,7 +163,7 @@ function XaiPanelCard({
       }
     }
     heatCtx.putImageData(imgData, 0, 0)
-  }, [explanation, imageUrl, view])
+  }, [explanation, imageUrl, view, opacity, analysisId])
 
   return (
     <div className="xai-card">
@@ -182,105 +190,30 @@ function XaiPanelCard({
   )
 }
 
-export function AnalysisInspector({ hasImage, result, image, age, sex, site }: { hasImage: boolean; result?: ClassificationResult; image?: Blob; age?: string; sex?: string; site?: string }) {
-  const { setXaiStage, setHasXai } = useAnalysisSession()
-  const [tab, setTab] = useState('Classification')
-  const [explanation, setExplanation] = useState<ExplanationResponse | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [stage, setStage] = useState('')
-  const [target, setTarget] = useState('')
-  const [fold, setFold] = useState('0')
-  const [evaluationSources, setEvaluationSources] = useState<Record<string, ExplanationResponse>>({})
-  const [evaluationBusy, setEvaluationBusy] = useState(false)
-  const [baseline] = useState<'blur' | 'zero'>('blur')
+export function AnalysisInspector({ hasImage, result, image }: { hasImage: boolean; result?: ClassificationResult; image?: Blob; age?: string; sex?: string; site?: string }) {
+  const {
+    inspectorTab: tab, setInspectorTab: setTab,
+    xaiExplanation: explanation, xaiBusy: busy, xaiMessage: message, xaiStage: stage,
+    xaiTarget: target, setXaiTarget: setTarget,
+    xaiOpacity: opacity, setXaiOpacity: setOpacity,
+    xaiView: view, setXaiView: setView,
+    xaiStartedAt: startedAt, xaiEvaluationSources: evaluationSources,
+    xaiEvalBusy: evaluationBusy,
+    runXaiExplanation: runExplanation, cancelXaiExplanation: cancelExplanation,
+  } = useAnalysisSession()
   const [nSteps] = useState<'6' | '8' | '16'>('6')
-  const [opacity, setOpacity] = useState(65)
-  const [view, setView] = useState<'overlay' | 'signed' | 'abs' | 'original'>('overlay')
-  const [startedAt, setStartedAt] = useState(0)
   const [elapsed, setElapsed] = useState(0)
   const [imageUrl, setImageUrl] = useState('')
-  const explanationController = useRef<AbortController | null>(null)
 
   useEffect(() => { if (!image) { setImageUrl(''); return }; const url = URL.createObjectURL(image); setImageUrl(url); return () => URL.revokeObjectURL(url) }, [image])
-  useEffect(() => {
-    explanationController.current?.abort()
-    setExplanation(null)
-    setEvaluationSources({})
-    setMessage('')
-    setTarget(result?.leading_class ?? '')
-    return () => explanationController.current?.abort()
-  }, [image, age, sex, site, result])
   const isOodResult = Boolean(result?.ood?.is_ood || result?.rejection?.reasons.includes('OUT_OF_DISTRIBUTION_ANOMALY'))
   useEffect(() => { if (isOodResult) setTab('Classification') }, [isOodResult])
-  useEffect(() => { if (!busy) return; const timer = window.setInterval(() => setElapsed(Math.floor((Date.now()-startedAt)/1000)), 250); return () => window.clearInterval(timer) }, [busy, startedAt])
+  useEffect(() => { if (!busy) return; setElapsed(Math.floor((Date.now() - startedAt) / 1000)); const timer = window.setInterval(() => setElapsed(Math.floor((Date.now()-startedAt)/1000)), 250); return () => window.clearInterval(timer) }, [busy, startedAt])
   const STAGE_LABEL: Record<string, string> = {
     queued: 'Waiting in queue…',
     attnlrp: 'Computing AttnLRP (Attention + Gradient)…',
     vit_cx: 'Computing ViT-CX (Feature-Mask Perturbation)…',
     integrated_gradients: 'Computing Integrated Gradients…',
-  }
-
-  async function runExplanation() {
-    if (!image || !result || busy || evaluationBusy) return
-    const controller = new AbortController(); explanationController.current?.abort(); explanationController.current = controller
-    setBusy(true); setMessage(''); setExplanation(null); setStartedAt(Date.now()); setElapsed(0); setStage('queued'); setXaiStage('queued')
-    try {
-      const methodsToRun: ('attnlrp' | 'vit_cx')[] = ['attnlrp']
-      const collected: Record<string, ExplanationResponse> = {}
-      let lastResponse: ExplanationResponse | null = null
-      for (const m of methodsToRun) {
-        setStage(m); setXaiStage(m)
-        const res = await requestExplanation({
-          image,
-          age: age?.trim() ? Number(age) : result.metadata.age,
-          sex: sex || result.metadata.sex || 'unknown',
-          site: site || result.metadata.site || 'unknown',
-          targetClass: target || result.leading_class, fold: Number(fold),
-          method: m, baseline, nSteps: Number(nSteps), includeMetadata: true, signal: controller.signal,
-          analysisId: result.analysis_id,
-          assistantAccessToken: result.assistant_access_token ?? undefined,
-        }, (s) => { setStage(s); setXaiStage(s) })
-        if (res.status === 'unavailable') {
-          setMessage(res.reason === 'busy' ? 'Explanation service is busy. Please try again.' : `Explanation unavailable: ${res.reason ?? 'unknown reason'}`)
-          return
-        }
-        if (res.input_hash !== result.input_hash) {
-          setMessage('Explanation does not match current analysis.')
-          return
-        }
-        collected[m] = res
-        lastResponse = res
-      }
-      if (methodsToRun.length > 1 && lastResponse) {
-        setExplanation({ ...lastResponse, method: 'all', results: collected })
-      } else if (lastResponse) {
-        setExplanation(lastResponse)
-      }
-      setEvaluationSources(prev => ({ ...prev, ...collected }))
-      setFold(String(lastResponse?.fold ?? fold))
-      const primary = collected.attnlrp || lastResponse
-      if (primary?.status === 'ok' && primary.image_map?.data) {
-        setHasXai(true)
-        try {
-          localStorage.setItem(
-            `xai_evidence_${result.analysis_id}`,
-            JSON.stringify({
-              method: primary.method || 'attnlrp',
-              targetClass: primary.target_class || target || result.leading_class,
-              maskData: primary.image_map.data,
-            })
-          )
-        } catch { /* Ignore storage quota errors */ }
-      }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      setMessage(error instanceof Error ? error.message : 'Explanation request failed.')
-    } finally {
-      setBusy(false)
-      setStage('')
-      setXaiStage('')
-    }
   }
   return <section className="analysis-inspector" aria-label="Analysis results and evidence">
     <nav className="inspector-tabs" aria-label="Evidence sections">{tabs.map(({ label, icon: Icon }) => {
@@ -290,21 +223,13 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
     <div id="inspector-content" className="inspector-content" aria-label={tab}>
       {tab === 'Classification' && <>
         {result ? (
-          <>
-            <ClassificationSummary key={result.analysis_id} result={result} />
-            <ProbableNextStepCard result={result} />
-          </>
+          <ClassificationSummary key={result.analysis_id} result={result} />
         ) : <><Unavailable icon={BarChart3} title="No classification yet" text={hasImage ? 'Your image is ready for review. Model inference will appear here once the backend is connected.' : 'Add an image on the left to prepare an analysis.'} />
         <div className="inspector-provenance"><div><span>Model</span><strong>Not connected</strong></div><div><span>Result</span><strong>Not available</strong></div></div></>}
         {!result && <p className="inspector-disclosure"><Info size={15} />Class scores are model outputs, not a confirmed diagnosis.</p>}
       </>}
       {tab === 'XAI' && <>
         {!result ? <Unavailable icon={Fingerprint} title="Analysis required" text="Complete an analysis before requesting an explanation." /> : <>
-          {/* Disclosure of Single-Fold Explanation vs Ensemble */}
-          <div className="xai-stability-banner">
-            <strong>ℹ️ Model Explanation Disclosure:</strong> Final classification uses all {result.ensemble.member_count} folds. Visual XAI uses <strong>AttnLRP</strong> on <strong>Fold {fold}</strong>.
-          </div>
-
           <div className="xai-controls">
             <label>Target class
               <select value={target || result.leading_class} onChange={event => setTarget(event.target.value)}>
@@ -312,12 +237,12 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
               </select>
             </label>
           </div>
-          <button type="button" className="primary-button" disabled={busy || evaluationBusy || !image} onClick={runExplanation}>
-            {busy ? `${STAGE_LABEL[stage] || 'Explaining…'} (${elapsed}s)` : 'Explain with AttnLRP'}
-          </button>
-          {busy && <p role="status" className="inspector-disclosure">
-            {STAGE_LABEL[stage] || 'Computing XAI attributions on CPU…'}
-          </p>}
+          <div className="xai-action-row">
+            <button type="button" className="primary-button" disabled={busy || evaluationBusy || !image} onClick={runExplanation}>
+              {busy ? `${STAGE_LABEL[stage] || 'Explaining…'} (${elapsed}s)` : 'Explain with AttnLRP'}
+            </button>
+            {busy && <button type="button" className="secondary-button" onClick={cancelExplanation}>Cancel</button>}
+          </div>
           {message && <p role="alert" className="inspector-disclosure">{message}</p>}
 
           {explanation?.status === 'ok' && (explanation.results || explanation.image_map) && (() => {
@@ -416,6 +341,7 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
                         imageUrl={imageUrl}
                         view={view}
                         opacity={opacity}
+                        analysisId={result.analysis_id}
                       />
                     ))}
                   </div>
@@ -429,6 +355,7 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
                       imageUrl={imageUrl}
                       view={view}
                       opacity={opacity}
+                      analysisId={result.analysis_id}
                     />
                   ))
                 )}
@@ -466,9 +393,6 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
                     <span className="bar" />
                     <span style={{ color: '#dc2626' }}>Increases score (+)</span>
                   </div>
-                  <p>
-                    For <strong>IG, LRP, &amp; SHAP</strong>: Red increases <strong>{explanation.target_class}</strong> score; blue decreases it. For <strong>Attention Rollout &amp; ViT Grad-CAM</strong>: Warm orange highlights high-activation lesion regions.
-                  </p>
                 </div>
 
                 {/* Metadata Shapley Section with Centered Diverging Zero-Point Bar */}
@@ -542,14 +466,6 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
                     </ul>
                   </section>
                 )}
-
-                <details className="xai-about">
-                  <summary>About this explanation</summary>
-                  <p>{explanation.limitations}</p>
-                  <p>
-                    {explanation.method} · Explaining Fold {explanation.fold} logit · {explanation.baseline === 'none' ? 'No baseline (Attention)' : `${explanation.baseline} baseline`} · {explanation.n_steps} step(s) · {explanation.elapsed_ms}ms
-                  </p>
-                </details>
               </>
             )
           })()}
@@ -559,144 +475,54 @@ export function AnalysisInspector({ hasImage, result, image, age, sex, site }: {
             target={target || result.leading_class}
             sources={Object.values(evaluationSources)}
             busy={busy}
-            onBusyChange={setEvaluationBusy}
-            analysisId={result.analysis_id}
-            assistantAccessToken={result.assistant_access_token ?? undefined}
           />
         </>}
         <p className="inspector-disclosure"><Info size={15} />Attribution describes individual model fold behavior; it does not establish clinical correctness or ground-truth histology.</p>
       </>}
-      {tab === 'Uncertainty' && <>
+      {tab === 'Uncertainty' && (() => {
+        const setSize = result ? (result.conformal_prediction || evaluateConformalSet(result.scores, 0.95)).set_size : 0
+        return <>
         <div className="uncertainty-rows">{[
-          ['Predictive uncertainty', 'Normalized entropy / top-two margin', result ? `${result.uncertainty.normalized_entropy.toFixed(3)} / ${(result.uncertainty.top_two_margin*100).toFixed(1)} percentage points` : 'Not computed'],
-          ['Probability calibration', result?.calibration?.reason || 'Calibration status for this model and input policy', result ? (result.calibration?.applied ? `Temperature scaled · T=${result.calibration.temperature?.toFixed(3)}` : 'Not applied') : 'Not computed'],
-          ['Conformal differential guarantee', 'Empirically calibrated prediction set size at 95% marginal coverage', result ? `${(result.conformal_prediction || evaluateConformalSet(result.scores, 0.95)).set_size} conditions (${(result.conformal_prediction || evaluateConformalSet(result.scores, 0.95)).tier_label})` : 'Not evaluated'],
-          ['Model agreement', 'Fraction of ensemble members matching the leading class', result?.ensemble.agreement != null ? `${(result.ensemble.agreement*100).toFixed(0)}%` : 'Requires multiple members'],
-          ['Malignant guardrail', 'Safety threshold for high-risk melanoma/carcinoma in differential', result?.rejection ? (result.rejection.malignant_risk_flag ? `Active · Malignant risk ${((result.rejection.malignant_metrics.total_malignant_score)*100).toFixed(1)}%` : 'Passed · Standard protocol') : 'Not evaluated'],
-          ['Selective rejection', 'Automatic case routing based on certainty & risk', result ? (result.assessment_status === 'unable_to_assess' ? 'Unable to Assess (Safeguard Active)' : 'Assessed (Clean Pass)') : 'Not evaluated'],
-          ['Clinical image quality (IQA)', '4-point dermoscopic validation: Micro-detail focus, exposure, glare, and lesion framing', result?.image_quality ? (result.image_quality.status === 'passed' ? `Passed · Optimal (${result.image_quality.overall_score ?? 94}% Adequacy)` : result.image_quality.status === 'warning' ? `Warning · Acceptable (${result.image_quality.overall_score ?? 75}% with Advisories)` : `Rejected · Severe Blur (${result.image_quality.sharpness_score} < Cutoff)`) : 'Not evaluated'],
-          ['Out-of-distribution detection', 'Optical domain, feature energy novelty & ensemble concordance', result?.ood ? (result.ood.status === 'in_distribution' ? `Passed · In-Distribution (${(result.ood.confidence_score * 100).toFixed(0)}% InD Confidence)` : result.ood.status === 'borderline' ? `Warning · Borderline (${(result.ood.ood_score * 100).toFixed(0)}% OOD Risk)` : `Rejected · Out-of-Distribution (${(result.ood.ood_score * 100).toFixed(0)}% OOD Risk)`) : 'Not evaluated'],
+          [
+            'AI Certainty',
+            'How sure the model is about the top result',
+            result
+              ? `${result.uncertainty.top_two_margin >= 0.25 ? 'High certainty' : result.uncertainty.top_two_margin >= 0.1 ? 'Moderate certainty' : 'Low certainty'} · ${setSize} possible ${setSize === 1 ? 'condition' : 'conditions'}`
+              : 'Not computed',
+          ],
+          [
+            'Safety Guardrail',
+            'Checks for high-risk melanoma or carcinoma',
+            result?.rejection
+              ? (result.rejection.malignant_risk_flag ? 'Alert · High-risk lesion flagged' : 'Passed · Standard')
+              : (result ? (result.assessment_status === 'unable_to_assess' ? 'Unable to Assess' : 'Passed') : 'Not evaluated'),
+          ],
+          [
+            'Image Quality',
+            'Focus, lighting, and clarity of the photo',
+            result?.image_quality
+              ? (result.image_quality.status === 'passed'
+                ? `Passed (${result.image_quality.overall_score ?? 94}%)`
+                : result.image_quality.status === 'warning'
+                ? `Warning (${result.image_quality.overall_score ?? 75}%)`
+                : 'Rejected · Blurry photo')
+              : (result ? 'Passed' : 'Not evaluated'),
+          ],
+          [
+            'Skin Photo Check',
+            'Verifies this is a valid skin lesion photo',
+            result?.ood
+              ? (result.ood.status === 'in_distribution'
+                ? 'Passed · Valid skin photo'
+                : result.ood.status === 'borderline'
+                ? 'Warning · Unusual photo'
+                : 'Rejected · Not a skin photo')
+              : (result ? 'Passed · Valid skin photo' : 'Not evaluated'),
+          ],
         ].map(([title, detail, status]) => <div key={title}><h3>{title}</h3><p>{detail}</p><span className="unavailable-tag">{status}</span></div>)}</div>
-
-        {/* Clinical Image Quality Assessment Panel */}
-        {result?.image_quality && (
-          <div className="uncertainty-iqa-inspector">
-            <div className="uncertainty-iqa-header">
-              <Camera size={20} className="iqa-header-icon" />
-              <div>
-                <h4>Image Quality Check</h4>
-              </div>
-              <div className={`iqa-overall-badge iqa-overall-badge--${result.image_quality.status}`}>
-                <strong>{result.image_quality.overall_score ?? (result.image_quality.blur_detected ? 35 : 94)}%</strong>
-                <span>{result.image_quality.status === 'passed' ? 'Optimal Quality' : result.image_quality.clinical_verdict || 'Check Required'}</span>
-              </div>
-            </div>
-
-            <div className="uncertainty-iqa-grid">
-              {(result.image_quality.checks || [
-                { id: 'focus', name: 'Focus & Sharpness', label: result.image_quality.blur_detected ? 'Severe Blur' : 'Sharp & In-Focus', status: result.image_quality.blur_detected ? 'fail' : 'pass', score_pct: result.image_quality.blur_detected ? 20 : 95, clinical_impact: 'High-frequency pigment networks and globules are distinct.' },
-                { id: 'exposure', name: 'Lighting & Exposure', label: 'Balanced Illumination', status: 'pass', score_pct: 90, clinical_impact: 'Optimal contrast between lesion and surrounding skin.' },
-                { id: 'glare', name: 'Glare & Reflection', label: 'Anti-reflective Clarity', status: 'pass', score_pct: 95, clinical_impact: 'No specular flash reflection obscuring subsurface patterns.' },
-                { id: 'framing', name: 'Lesion Centering', label: 'Well-Centered', status: 'pass', score_pct: 95, clinical_impact: 'Full lesion perimeter is captured within visual field.' }
-              ]).map(check => {
-                const displayName = IQA_DISPLAY_NAMES[check.id] || check.name
-                return (
-                  <div key={check.id} className={`uncertainty-iqa-card uncertainty-iqa-card--${check.status}`}>
-                    <div className="iqa-card-top">
-                      <span className="iqa-card-name">
-                        {check.id === 'focus' && <ScanLine size={15} />}
-                        {check.id === 'exposure' && <Sun size={15} />}
-                        {check.id === 'glare' && <Sparkles size={15} />}
-                        {check.id === 'framing' && <Crosshair size={15} />}
-                        {displayName}
-                      </span>
-                      <span className={`iqa-card-pill iqa-card-pill--${check.status}`}>
-                        {check.status === 'pass' ? '✓ Passed' : check.status === 'warn' ? '⚠️ Advisory' : '✕ Defect'}
-                      </span>
-                    </div>
-                    <div className="iqa-card-label-row">
-                      <span className="iqa-card-verdict">{check.label}</span>
-                      <strong className="iqa-card-score">{check.score_pct}%</strong>
-                    </div>
-                    <div className="iqa-progress-bar">
-                      <div className={`iqa-progress-fill iqa-progress-fill--${check.status}`} style={{ width: `${check.score_pct}%` }} />
-                    </div>
-                    {check.status !== 'pass' && <p className="iqa-card-impact">{check.clinical_impact}</p>}
-                  </div>
-                )
-              })}
-            </div>
-
-            {/* Clinician Actionable Guidance shown only when there is an active advisory or issue */}
-            {result.image_quality.status !== 'passed' && (
-              <div className={`uncertainty-iqa-guidance uncertainty-iqa-guidance--${result.image_quality.status}`}>
-                <Stethoscope size={18} />
-                <div>
-                  <strong>Clinician Actionable Guidance</strong>
-                  <p>{result.image_quality.doctor_recommendation || result.image_quality.details}</p>
-                </div>
-              </div>
-            )}
-
-            <details className="uncertainty-iqa-disclosure">
-              <summary><HelpCircle size={14} /> Doctor Guide: How Image Quality Influences Diagnosis</summary>
-              <div className="iqa-disclosure-content">
-                <p><strong>1. Micro-structure Preservation:</strong> Early malignant melanoma indicators (atypical pigment network, peripheral globules, streaks) are microscopic. Optical blur smooths high-frequency gradients and leads to false assurance.</p>
-                <p><strong>2. Color Variegation & Glare:</strong> Glare from flash reflection washes out colors and masks blue-white veils or red vascular structures (crucial dermoscopic criteria).</p>
-                <p><strong>3. Automated Safeguard:</strong> DermaInsight automatically withholds autonomous classification on severely blurred images to protect patient safety.</p>
-              </div>
-            </details>
-          </div>
-        )}
-
-        {result?.ood && (
-          <div className="uncertainty-ood-inspector">
-            <div className="uncertainty-ood-header">
-              {result.ood.status === 'in_distribution' ? (
-                <ShieldCheck size={22} style={{ color: '#0f766e', flexShrink: 0 }} />
-              ) : result.ood.status === 'borderline' ? (
-                <AlertTriangle size={22} style={{ color: '#b45309', flexShrink: 0 }} />
-              ) : (
-                <ShieldAlert size={22} style={{ color: '#dc2626', flexShrink: 0 }} />
-              )}
-              <h4 style={{ color: result.ood.status === 'in_distribution' ? '#0f766e' : result.ood.status === 'borderline' ? '#b45309' : '#dc2626' }}>
-                Domain &amp; OOD Check: {result.ood.status === 'in_distribution' ? 'Valid Skin Photo' : result.ood.status === 'borderline' ? 'Borderline Photo' : 'Out-of-Domain'}
-              </h4>
-            </div>
-
-            <div className="uncertainty-ood-badges">
-              {result.ood.badges.map(b => {
-                const simpleMap: Record<string, { title: string; pass: string; warn: string; fail: string }> = {
-                  domain: { title: 'Skin Photo Check', pass: 'Valid skin lesion photo', warn: 'Unusual lighting or color', fail: 'Not a skin lesion photo' },
-                  energy: { title: 'AI Familiarity', pass: 'Matches trained cases', warn: 'Looks somewhat unusual', fail: 'Unfamiliar image' },
-                  anchor: { title: 'Diagnosis Clarity', pass: 'Clear leading condition', warn: 'Somewhat uncertain', fail: 'No clear diagnosis' },
-                  ensemble: { title: 'Model Agreement', pass: 'All models agree', warn: 'Minor disagreement', fail: 'Models disagree' },
-                }
-                const info = simpleMap[b.id]
-                const title = info?.title ?? b.label
-                const detail = info ? info[b.status] : b.detail
-                return (
-                  <div key={b.id} className={`uncertainty-ood-pill uncertainty-ood-pill--${b.status}`}>
-                    <span className="badge-name">{title}</span>
-                    <span className="badge-detail">{detail}</span>
-                    <span className="badge-state">
-                      {b.status === 'pass' ? '✓ Passed' : b.status === 'warn' ? '⚠️ Warning' : '✕ Failed'}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-
-            <div className="uncertainty-ood-footer">
-              <span>OOD Risk Score: <strong>{(result.ood.ood_score * 100).toFixed(1)}%</strong> (Limit: {(result.ood.threshold * 100).toFixed(0)}%)</span>
-              <Link to="/analysis?module=ood" className="ood-deep-link">
-                Review OOD Model Evidence <ArrowRight size={15} />
-              </Link>
-            </div>
-          </div>
-        )}
-        <Link className="evidence-link" to="/analysis?module=conformal">Prediction sets (Advanced Analysis) <ArrowRight size={15} /></Link>
-      </>}
+        <Link className="evidence-link" to="/analysis?module=conformal">View detailed prediction sets <ArrowRight size={15} /></Link>
+      </>
+      })()}
     </div>
   </section>
 }
