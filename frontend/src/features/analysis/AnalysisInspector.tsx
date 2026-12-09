@@ -393,9 +393,6 @@ export function AnalysisInspector({ hasImage, result, image }: { hasImage: boole
                     <span className="bar" />
                     <span style={{ color: '#dc2626' }}>Increases score (+)</span>
                   </div>
-                  <p>
-                    For <strong>IG, LRP, &amp; SHAP</strong>: Red increases <strong>{explanation.target_class}</strong> score; blue decreases it. For <strong>Attention Rollout &amp; ViT Grad-CAM</strong>: Warm orange highlights high-activation lesion regions.
-                  </p>
                 </div>
 
                 {/* Metadata Shapley Section with Centered Diverging Zero-Point Bar */}
@@ -469,14 +466,6 @@ export function AnalysisInspector({ hasImage, result, image }: { hasImage: boole
                     </ul>
                   </section>
                 )}
-
-                <details className="xai-about">
-                  <summary>About this explanation</summary>
-                  <p>{explanation.limitations}</p>
-                  <p>
-                    {explanation.method} · Explaining Fold {explanation.fold} logit · {explanation.baseline === 'none' ? 'No baseline (Attention)' : `${explanation.baseline} baseline`} · {explanation.n_steps} step(s) · {explanation.elapsed_ms}ms
-                  </p>
-                </details>
               </>
             )
           })()}

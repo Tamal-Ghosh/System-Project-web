@@ -75,7 +75,7 @@ export function XaiEvaluation({ modelVersion, inputHash, target, sources, busy }
   }
   const available = data && data.model_version === modelVersion && data.input_hash === inputHash && data.target_class === target
   return <section id="xai-numerical-evaluation" className="xai-evaluation" aria-label="Numerical XAI evaluation">
-    <header><div><p className="eyebrow">CURRENT IMAGE</p><h3>Numerical XAI evaluation</h3></div></header>
+    <header><div><h3>Numerical XAI evaluation</h3></div></header>
     <div className="xai-comparison-actions"><button type="button" className="primary-button" disabled={busy || running || !eligible.length} onClick={run}>{running ? (stage || 'Evaluating…') : data ? 'Re-run numerical evaluation' : 'Run numerical evaluation'}</button>{running && <button type="button" className="secondary-button" onClick={cancel}>Cancel evaluation</button>}</div>
     {error && <p role="alert">{error}</p>}
     {available && <>
