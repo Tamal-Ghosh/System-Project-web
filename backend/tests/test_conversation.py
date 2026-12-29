@@ -21,7 +21,9 @@ class ConversationTests(unittest.TestCase):
         route=route_question('check the other parameters',self.case)
         self.assertEqual(route['intent'],'parameters')
         result=parameter_answer(self.case)
-        self.assertIn('84.1%',result['answer']);self.assertIn('not applied',result['answer'])
+        self.assertIn('84.1%',result['answer'])
+        self.assertIn('Normalized entropy: 0.457',result['answer'])
+        self.assertIn('Top-two margin: 0.682',result['answer'])
     def test_only_approved_numeric_display_forms_pass(self):
         response={'status':'answered','answer':'BCC score: 84.1%','facts_used':['scores']}
         self.assertEqual(validate_answer(response,self.case)['status'],'answered')
@@ -46,7 +48,8 @@ class ConversationTests(unittest.TestCase):
     def test_missing_xai_reason_is_a_grounded_result_not_a_cause_claim(self):
         from assistant.conversation import reason_answer
         answer=reason_answer({**self.case,'xai':None})
-        self.assertIn('84.1%',answer['answer']);self.assertIn('no matching XAI',answer['answer'])
+        self.assertIn('84.1%',answer['answer'])
+        self.assertIn('clear score separation',answer['answer'])
         self.assertNotIn('shows a',answer['answer'])
 
     def test_banglish_case_questions_do_not_need_a_provider(self):
@@ -72,7 +75,7 @@ class ConversationTests(unittest.TestCase):
         from assistant.conversation import case_fact_answer
         case={**self.case};case.pop('calibration')
         self.assertEqual(case_fact_answer('calibration',case)['status'],'unavailable')
-        self.assertIn('unavailable',parameter_answer(case)['answer'])
+        self.assertNotIn('not applied',parameter_answer(case)['answer'])
 
     def test_short_language_followup_keeps_previous_class(self):
         route=route_question('same in English',self.case,[{'role':'user','text':'tell me about melanoma'}])

@@ -66,7 +66,8 @@ class E55Service:
         )
         from .multiscale_explain import input_digest
         input_hash = input_digest(self.predictor, image, age, sex, site, clinical)
-        conformal = evaluate_conformal_prediction(scores_list, coverage=0.95)
+        input_policy = 'single_dermoscopic_duplicated' if duplicated else 'paired_dermoscopic_clinical'
+        conformal = evaluate_conformal_prediction(scores_list, coverage=0.95, input_policy=input_policy)
         winner = max(range(len(scores)), key=scores.__getitem__)
         next_step = (
             evaluate_probable_next_step(

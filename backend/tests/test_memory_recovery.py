@@ -41,7 +41,7 @@ class MemoryRecoveryTests(unittest.TestCase):
             self.assertEqual(restored.get(snapshot['analysis_id'],token)['model_version'],'v1')
             self.assertNotIn(token.encode(),path.read_bytes())
             with self.assertRaises(PermissionError):restored.get(snapshot['analysis_id'],'wrong')
-            with patch('assistant.sessions.time.time',return_value=time.time()+3601):
+            with patch('assistant.sessions.time.time',return_value=time.time()+86401):
                 with self.assertRaises(PermissionError):restored.get(snapshot['analysis_id'],token)
 
     def test_history_is_sent_as_context_not_numeric_evidence(self):

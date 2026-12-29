@@ -150,6 +150,9 @@ class ConformalPredictionResult:
     clinical_recommendation: str
     calibration_method: str = "Adaptive Prediction Sets (APS)"
     calibration_samples: int = 5240
+    input_policy: str = "paired_dermoscopic_clinical"
+    coverage_guaranteed: bool = True
+    calibration_scope: str = "paired_oof_calibrated"
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -158,6 +161,7 @@ class ConformalPredictionResult:
 def evaluate_conformal_prediction(
     scores: Sequence[dict | tuple[str, float]] | Mapping[str, float],
     coverage: float = 0.95,
+    input_policy: str = "paired_dermoscopic_clinical",
 ) -> dict:
     """Evaluate Conformal Prediction set for a given classification probability distribution.
 
@@ -237,13 +241,26 @@ def evaluate_conformal_prediction(
     malignant_in_set = [lbl for lbl in included_labels if lbl in MALIGNANT_CLASSES]
     has_malignancy = len(malignant_in_set) > 0
 
+    coverage_guaranteed = input_policy == "paired_dermoscopic_clinical"
+    calibration_scope = (
+        "paired_oof_calibrated"
+        if coverage_guaranteed
+        else "nominal_paired_oof_quantile_only"
+    )
+
     pct = int(round(coverage * 100))
     if tier == "singleton":
         single_name = included[0]["display_name"]
-        clinical_summary = (
-            f"Under {pct}% statistical guarantee, only 1 condition ({single_name}) "
-            "is required to encompass the true pathology."
-        )
+        if coverage_guaranteed:
+            clinical_summary = (
+                f"Under {pct}% statistical guarantee, only 1 condition ({single_name}) "
+                "is required to encompass the true pathology."
+            )
+        else:
+            clinical_summary = (
+                f"Nominal {pct}% APS differential set (derived from paired-OOF quantile {quantile:.3f}; "
+                f"formal coverage guarantee does not apply under {input_policy}) contains 1 condition ({single_name})."
+            )
         if has_malignancy:
             clinical_recommendation = (
                 f"Single suspected malignant diagnosis ({single_name}). "
@@ -256,26 +273,46 @@ def evaluate_conformal_prediction(
             )
     elif tier == "differential":
         names = ", ".join(item["display_name"] for item in included)
-        clinical_summary = (
-            f"{pct}% confidence set contains {set_size} conditions: {names}. "
-            "Model uncertainty requires clinical differentiation between these candidates."
-        )
+        if coverage_guaranteed:
+            clinical_summary = (
+                f"{pct}% confidence set contains {set_size} conditions: {names}. "
+                "Model uncertainty requires clinical differentiation between these candidates."
+            )
+        else:
+            clinical_summary = (
+                f"Nominal {pct}% APS differential set (derived from paired-OOF quantile {quantile:.3f}; "
+                f"formal coverage guarantee does not apply under {input_policy}) contains {set_size} conditions: {names}. "
+                "Model uncertainty requires clinical differentiation between these candidates."
+            )
         if has_malignancy:
             mal_names = ", ".join(CLASS_METADATA[k]["display_name"] for k in malignant_in_set)
-            clinical_recommendation = (
-                f"High-risk pathology ({mal_names}) cannot be ruled out at {pct}% coverage. "
-                "Excisional biopsy or urgent specialist review is strongly advised."
-            )
+            if coverage_guaranteed:
+                clinical_recommendation = (
+                    f"High-risk pathology ({mal_names}) cannot be ruled out at {pct}% coverage. "
+                    "Excisional biopsy or urgent specialist review is strongly advised."
+                )
+            else:
+                clinical_recommendation = (
+                    f"High-risk pathology ({mal_names}) cannot be ruled out in the nominal differential set. "
+                    "Excisional biopsy or urgent specialist review is strongly advised."
+                )
         else:
             clinical_recommendation = (
                 f"Benign differential candidate set ({names}). "
                 "Evaluate dermoscopic criteria to distinguish between these possibilities."
             )
     else:
-        clinical_summary = (
-            f"Broad differential set ({set_size} conditions needed for {pct}% coverage). "
-            "The model exhibits low diagnostic specificity for this lesion."
-        )
+        if coverage_guaranteed:
+            clinical_summary = (
+                f"Broad differential set ({set_size} conditions needed for {pct}% coverage). "
+                "The model exhibits low diagnostic specificity for this lesion."
+            )
+        else:
+            clinical_summary = (
+                f"Broad nominal APS differential set ({set_size} conditions; derived from paired-OOF quantile {quantile:.3f}; "
+                f"formal coverage guarantee does not apply under {input_policy}). "
+                "The model exhibits low diagnostic specificity for this lesion."
+            )
         clinical_recommendation = (
             "Autonomous AI confidence is insufficient. Physical examination, "
             "dermoscopy, or biopsy correlation is required."
@@ -294,5 +331,8 @@ def evaluate_conformal_prediction(
         excluded_classes=excluded,
         clinical_summary=clinical_summary,
         clinical_recommendation=clinical_recommendation,
+        input_policy=input_policy,
+        coverage_guaranteed=coverage_guaranteed,
+        calibration_scope=calibration_scope,
     )
     return result.to_dict()

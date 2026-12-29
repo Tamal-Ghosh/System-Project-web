@@ -103,6 +103,18 @@ export function EvidencePage() {
 
           {activeTab === 'validation' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div style={{
+                background: '#f8fafc',
+                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                padding: '12px 16px',
+                fontSize: '13px',
+                color: '#334155',
+                lineHeight: 1.5,
+              }}>
+                <strong>Research Validation Scope:</strong> Headline metrics below reflect 5-fold out-of-fold (OOF) paired-image validation (<strong>N = 5,240</strong> lesions, 11 classes). Live web inference uses a single duplicated dermoscopic image and is not clinically validated for standalone diagnosis.
+              </div>
+
               {/* KPI Performance Highlights (2x2 grid, larger size) */}
               <div className="subgroup-kpi-grid" style={{ gap: '18px' }}>
                 <div style={{
@@ -116,9 +128,9 @@ export function EvidencePage() {
                   minHeight: '115px',
                   boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
                 }}>
-                  <span style={{ fontSize: '14px', color: '#64748b', fontWeight: 600 }}>Balanced Accuracy</span>
-                  <strong style={{ display: 'block', fontSize: '26px', color: '#0f172a', margin: '6px 0 4px', fontWeight: 750 }}>84.15%</strong>
-                  <span style={{ fontSize: '12.5px', color: '#64748b' }}>95% CI: [80.62%, 87.97%]</span>
+                  <span style={{ fontSize: '14px', color: '#64748b', fontWeight: 600 }}>Balanced Accuracy (OOF)</span>
+                  <strong style={{ display: 'block', fontSize: '26px', color: '#0f172a', margin: '6px 0 4px', fontWeight: 750 }}>60.23%</strong>
+                  <span style={{ fontSize: '12.5px', color: '#64748b' }}>5-fold paired OOF · N = 5,240 (11 classes)</span>
                 </div>
 
                 <div style={{
@@ -132,9 +144,9 @@ export function EvidencePage() {
                   minHeight: '115px',
                   boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
                 }}>
-                  <span style={{ fontSize: '14px', color: '#64748b', fontWeight: 600 }}>Macro ROC-AUC</span>
-                  <strong style={{ display: 'block', fontSize: '26px', color: '#0f172a', margin: '6px 0 4px', fontWeight: 750 }}>90.89%</strong>
-                  <span style={{ fontSize: '12.5px', color: '#64748b' }}>95% CI: [89.08%, 92.55%]</span>
+                  <span style={{ fontSize: '14px', color: '#64748b', fontWeight: 600 }}>Macro ROC-AUC (OOF)</span>
+                  <strong style={{ display: 'block', fontSize: '26px', color: '#0f172a', margin: '6px 0 4px', fontWeight: 750 }}>92.61%</strong>
+                  <span style={{ fontSize: '12.5px', color: '#64748b' }}>11-class discrimination · paired OOF</span>
                 </div>
 
                 <div style={{
@@ -148,9 +160,9 @@ export function EvidencePage() {
                   minHeight: '115px',
                   boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
                 }}>
-                  <span style={{ fontSize: '14px', color: '#64748b', fontWeight: 600 }}>Melanoma (MEL) Sensitivity</span>
-                  <strong style={{ display: 'block', fontSize: '26px', color: '#047857', margin: '6px 0 4px', fontWeight: 750 }}>84.38%</strong>
-                  <span style={{ fontSize: '12.5px', color: '#64748b' }}>Critical Malignancy Target</span>
+                  <span style={{ fontSize: '14px', color: '#64748b', fontWeight: 600 }}>Macro F1 (OOF)</span>
+                  <strong style={{ display: 'block', fontSize: '26px', color: '#047857', margin: '6px 0 4px', fontWeight: 750 }}>60.44%</strong>
+                  <span style={{ fontSize: '12.5px', color: '#64748b' }}>Out-of-fold paired-image evaluation</span>
                 </div>
 
                 <div style={{
@@ -164,9 +176,9 @@ export function EvidencePage() {
                   minHeight: '115px',
                   boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
                 }}>
-                  <span style={{ fontSize: '14px', color: '#64748b', fontWeight: 600 }}>Basal Cell (BCC) Sensitivity</span>
-                  <strong style={{ display: 'block', fontSize: '26px', color: '#047857', margin: '6px 0 4px', fontWeight: 750 }}>86.54%</strong>
-                  <span style={{ fontSize: '12.5px', color: '#64748b' }}>High Clinical Concordance</span>
+                  <span style={{ fontSize: '14px', color: '#64748b', fontWeight: 600 }}>Top-Label ECE (OOF)</span>
+                  <strong style={{ display: 'block', fontSize: '26px', color: '#0f172a', margin: '6px 0 4px', fontWeight: 750 }}>7.14%</strong>
+                  <span style={{ fontSize: '12.5px', color: '#64748b' }}>Uncalibrated paired OOF · Brier 0.3194</span>
                 </div>
               </div>
 
@@ -181,7 +193,7 @@ export function EvidencePage() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <FileSpreadsheet size={17} style={{ color: '#008579' }} />
                     <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#0f172a' }}>
-                      Diagnostic Class Sensitivity &amp; Test Volume (N=1,200)
+                      Illustrative Class Benchmark Reference (Stratified Subset, N=1,200 · Non-Clinical)
                     </h4>
                   </div>
                 </div>

@@ -108,7 +108,7 @@ class InferenceService:
             image_quality=quality,
             ood_result=ood_result,
         )
-        conformal = (evaluate_conformal_prediction(scores_list, coverage=0.95) if evaluate_conformal_prediction is not None else None)
+        conformal = (evaluate_conformal_prediction(scores_list, coverage=0.95, input_policy="single_dermoscopic_duplicated") if evaluate_conformal_prediction is not None else None)
         next_step = (
             evaluate_probable_next_step(
                 leading_class=CLASSES[winner],
