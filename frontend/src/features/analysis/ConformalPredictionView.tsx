@@ -14,9 +14,10 @@ interface ConformalPredictionViewProps {
 export function ConformalPredictionView({ result }: ConformalPredictionViewProps) {
   const [coverage, setCoverage] = useState<number>(0.95)
 
+  const inputPolicy = result.input_policy || 'single_dermoscopic_duplicated'
   const conformal: ConformalPredictionResult = useMemo(() => {
-    return evaluateConformalSet(result.scores, coverage)
-  }, [result.scores, coverage])
+    return evaluateConformalSet(result.scores, coverage, inputPolicy)
+  }, [result.scores, coverage, inputPolicy])
 
   const coverageOptions = [
     { value: 0.90, title: '90%', subtitle: 'Standard' },
@@ -28,10 +29,10 @@ export function ConformalPredictionView({ result }: ConformalPredictionViewProps
   const pct = Math.round(coverage * 100)
 
   const doctorHelpText = isSingleton
-    ? `Only 1 condition fits at ${pct}% safety, so you can focus on this diagnosis with high confidence.`
+    ? `Only 1 candidate fits at the ${pct}% APS threshold (${conformal.coverage_guaranteed ? 'paired-OOF calibrated' : 'nominal single-image ranking'}). Correlate with clinical examination.`
     : conformal.contains_malignancy
-    ? `A high-risk condition (${conformal.malignant_classes.join(', ')}) cannot be ruled out at ${pct}% safety. Examine closely or consider a biopsy before ruling out cancer.`
-    : `Multiple benign conditions are possible. Compare these ${conformal.set_size} candidates during your physical exam.`
+    ? `High-risk lesion classes (${conformal.malignant_classes.join(', ')}) remain in the ${pct}% candidate set. Specialist clinical evaluation is advised.`
+    : `Multiple benign-category candidates (${conformal.set_size}) remain in the set. Correlate with physical dermoscopy.`
 
   const useSingleColumn = conformal.prediction_set.length === 1
 
@@ -99,13 +100,20 @@ export function ConformalPredictionView({ result }: ConformalPredictionViewProps
         </div>
       </div>
 
-      {/* 2. Safe Diagnosis Set */}
+      {/* 2. Differential Candidate Set */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <ShieldCheck size={20} style={{ color: '#0d9488' }} />
-          <strong style={{ fontSize: '1.05rem', color: '#0f172a' }}>
-            Safe Diagnosis Set ({conformal.prediction_set.length})
-          </strong>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <ShieldCheck size={20} style={{ color: '#0d9488' }} />
+            <strong style={{ fontSize: '1.05rem', color: '#0f172a' }}>
+              Differential Candidate Set ({conformal.prediction_set.length})
+            </strong>
+          </div>
+          {!conformal.coverage_guaranteed && (
+            <span style={{ fontSize: '0.78rem', color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', padding: '0.2rem 0.55rem', borderRadius: '999px', fontWeight: 600 }}>
+              Nominal APS set (paired-OOF threshold; no single-image coverage guarantee)
+            </span>
+          )}
         </div>
 
         <div

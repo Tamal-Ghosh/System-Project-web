@@ -120,6 +120,9 @@ export interface ConformalPredictionResult {
   clinical_recommendation: string
   calibration_method: string
   calibration_samples: number
+  input_policy?: string
+  coverage_guaranteed?: boolean
+  calibration_scope?: string
 }
 
 export interface ProbableNextStepChecklist {
@@ -470,7 +473,8 @@ export const CONFORMAL_CALIBRATED_QUANTILES: Record<number, number> = {
 
 export function evaluateConformalSet(
   scores: { label: string; score: number }[],
-  coverage = 0.95
+  coverage = 0.95,
+  inputPolicy = 'paired_dermoscopic_clinical'
 ): ConformalPredictionResult {
   const sorted = [...scores].sort((a, b) => b.score - a.score)
   // Interpolate quantile threshold
@@ -536,29 +540,40 @@ export function evaluateConformalSet(
   const containsMalignancy = malignantInSet.length > 0
   const pct = Math.round(coverage * 100)
 
+  const coverageGuaranteed = inputPolicy === 'paired_dermoscopic_clinical'
+  const calibrationScope = coverageGuaranteed ? 'paired_oof_calibrated' : 'nominal_paired_oof_quantile_only'
+
   let clinicalSummary = ''
   let clinicalRecommendation = ''
 
   if (certaintyTier === 'singleton') {
     const single = included[0].display_name
-    clinicalSummary = `Under ${pct}% statistical coverage, only 1 condition (${single}) is required to encompass the true diagnosis.`
+    clinicalSummary = coverageGuaranteed
+      ? `Under ${pct}% statistical coverage, only 1 condition (${single}) is required to encompass the true pathology.`
+      : `Nominal ${pct}% APS differential set (paired-OOF threshold ${quantile.toFixed(3)}; formal coverage guarantee does not apply under ${inputPolicy}) contains 1 candidate (${single}).`
     if (containsMalignancy) {
-      clinicalRecommendation = `Single suspected malignant condition (${single}). Expedite diagnostic biopsy or oncological referral.`
+      clinicalRecommendation = `Single high-risk candidate (${single}). Prioritize specialist clinical correlation.`
     } else {
-      clinicalRecommendation = `Definitive benign presentation (${single}). Correlate with physical dermoscopy; routine follow-up recommended.`
+      clinicalRecommendation = `Single benign-category candidate (${single}). Correlate with routine clinical dermoscopy.`
     }
   } else if (certaintyTier === 'differential') {
     const names = included.map(i => i.display_name).join(', ')
-    clinicalSummary = `${pct}% confidence differential set contains ${setSize} conditions: ${names}. Model uncertainty requires clinical differentiation between these candidates.`
+    clinicalSummary = coverageGuaranteed
+      ? `${pct}% confidence differential set contains ${setSize} conditions: ${names}. Model uncertainty requires clinical differentiation between these candidates.`
+      : `Nominal ${pct}% APS differential set (paired-OOF threshold ${quantile.toFixed(3)}; formal coverage guarantee does not apply under ${inputPolicy}) contains ${setSize} candidates: ${names}. Model uncertainty requires clinical differentiation between these candidates.`
     if (containsMalignancy) {
       const malNames = malignantInSet.map(code => CONFORMAL_CLASS_META[code]?.display_name || code).join(', ')
-      clinicalRecommendation = `High-risk pathology (${malNames}) cannot be ruled out at ${pct}% coverage. Excisional biopsy or urgent specialist review is strongly advised.`
+      clinicalRecommendation = coverageGuaranteed
+        ? `High-risk pathology (${malNames}) cannot be ruled out at ${pct}% coverage. Specialist review is strongly advised.`
+        : `High-risk lesion classes (${malNames}) appear in the nominal candidate set. Specialist review is advised.`
     } else {
       clinicalRecommendation = `Benign differential candidate set (${names}). Evaluate dermoscopic criteria to distinguish between these possibilities.`
     }
   } else {
-    clinicalSummary = `Broad differential set (${setSize} conditions needed for ${pct}% coverage). The model exhibits low diagnostic specificity for this lesion.`
-    clinicalRecommendation = `Autonomous classification confidence is insufficient. Physical examination, dermoscopy, or biopsy correlation is required.`
+    clinicalSummary = coverageGuaranteed
+      ? `Broad differential set (${setSize} conditions needed for ${pct}% coverage). The model exhibits low diagnostic specificity for this lesion.`
+      : `Broad nominal APS differential set (${setSize} candidates; paired-OOF threshold ${quantile.toFixed(3)}; formal coverage guarantee does not apply under ${inputPolicy}). The model exhibits low specificity for this lesion.`
+    clinicalRecommendation = `Autonomous model confidence is insufficient. Independent physical examination and dermoscopy correlation are required.`
   }
 
   return {
@@ -576,6 +591,9 @@ export function evaluateConformalSet(
     clinical_recommendation: clinicalRecommendation,
     calibration_method: 'Adaptive Prediction Sets (APS)',
     calibration_samples: 5240,
+    input_policy: inputPolicy,
+    coverage_guaranteed: coverageGuaranteed,
+    calibration_scope: calibrationScope,
   }
 }
 

@@ -97,12 +97,12 @@ export function StabilityModuleView() {
 
   function getClinicalRecommendation(flips: number, score: number) {
     if (flips === 0 && score >= 85) {
-      return 'Diagnostic prediction is highly robust. The AI diagnosis remained identical across all simulated photography conditions. Low likelihood of artifact-induced misclassification.'
+      return 'Model prediction is highly robust. The leading class remained identical across all simulated photography conditions. Low likelihood of artifact-induced class shifts.'
     }
     if (flips === 0 && score >= 70) {
-      return 'Diagnostic prediction shows moderate stability. While the primary diagnosis did not flip, minor confidence variations were observed under lighting or angle changes. Correlation with physical dermoscopy recommended.'
+      return 'Model prediction shows moderate stability. While the top-ranked class did not flip, minor confidence variations were observed under lighting or angle changes. Clinical correlation is recommended.'
     }
-    return 'Caution: Prediction shows sensitivity to photographic variations. Under one or more simulated changes, the model shifted diagnosis. Do NOT rely solely on this output; physical examination or biopsy advised.'
+    return 'Caution: Prediction shows sensitivity to photographic variations. Under one or more simulated changes, the model shifted its top-ranked class. Do not rely on this research output; independent clinical evaluation is advised.'
   }
 
   return (
@@ -210,7 +210,7 @@ export function StabilityModuleView() {
           />
         </label>
         <label>
-          Sex
+          Gender
           <select value={sex || 'female'} onChange={e => setSex(e.target.value)} disabled={busy}>
             <option value="female">Female</option>
             <option value="male">Male</option>

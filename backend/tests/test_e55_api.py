@@ -25,7 +25,19 @@ class E55ApiTests(unittest.TestCase):
         service = Mock()
         service.version = 'e55-test'
         service.requires_clinical = True
-        service.predict.return_value = {'model_version': 'e55-test', 'input_policy': 'paired_dermoscopic_clinical'}
+        service.predict.return_value = {
+            'analysis_id': 'e55-analysis-1',
+            'model_version': 'e55-test',
+            'input_hash': 'hash-e55-test',
+            'leading_class': CLASSES[0],
+            'scores': [{'label': c, 'score': 1.0 if i == 0 else 0.0} for i, c in enumerate(CLASSES)],
+            'uncertainty': {'normalized_entropy': 0.0, 'top_two_margin': 1.0},
+            'ensemble': {'member_count': 5, 'agreement': 1.0},
+            'metadata': {'age': 40, 'sex': 'male', 'site': 'trunk'},
+            'input_policy': 'paired_dermoscopic_clinical',
+            'tta': True,
+            'limitations': ['Research output only.'],
+        }
         data = {'age':'40','sex':'male','site':'trunk'}
         with TestClient(create_app(lambda: service)) as client:
             missing = client.post('/api/v1/analyses',data=data,files={'image':('derm.png',image_bytes(),'image/png')})

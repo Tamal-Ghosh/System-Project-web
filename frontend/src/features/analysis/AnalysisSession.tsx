@@ -134,6 +134,7 @@ function useSessionState() {
   const inputVersion = useRef(0)
   const [tool, setTool] = useState<'rectangle' | 'freehand'>('rectangle')
   const [region, setRegion] = useState<Region | null>(saved?.region ?? null)
+  const [roiSource, setRoiSource] = useState<'manual' | 'segmentation'>('manual')
   const [history, setHistory] = useState<(Region | null)[]>([])
   const [zoom, setZoom] = useState(1)
   const [view, setView] = useState<'original' | 'crop' | 'model'>('original')
@@ -333,17 +334,25 @@ function useSessionState() {
   async function startClassification(): Promise<boolean> {
     const img = source.image
     if (!img || isClassifying) return false
-    if (patientName.trim() !== '' && patientName.trim().length < 2) {
+    const missingFields: string[] = []
+    if (patientName.trim() === '') missingFields.push('Patient name')
+    if (patientId.trim() === '') missingFields.push('Patient ID')
+    if (age.trim() === '') missingFields.push('Age')
+    if (!sex) missingFields.push('Gender')
+    if (missingFields.length > 0) {
+      setClassificationError(`Please fill in: ${missingFields.join(', ')}.`); return false
+    }
+    if (patientName.trim().length < 2) {
       setClassificationError('Enter the patient name using at least 2 characters.'); return false
     }
-    if (patientId.trim() !== '' && !/^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$/.test(patientId.trim())) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{2,39}$/.test(patientId.trim())) {
       setClassificationError('Enter a patient ID using 3–40 letters, numbers, hyphens or underscores.'); return false
     }
-    const effectiveAge = age.trim() === '' ? 50 : Number(age)
+    const effectiveAge = Number(age)
     if (!Number.isFinite(effectiveAge) || effectiveAge < 0 || effectiveAge > 120) {
       setClassificationError('Enter an age between 0 and 120.'); return false
     }
-    const effectiveSex = sex || 'unknown'
+    const effectiveSex = sex
     const effectiveSite = site || 'unknown'
     const active = new AbortController()
     classificationController.current?.abort(); classificationController.current = active
@@ -389,7 +398,7 @@ function useSessionState() {
     setCropWorking(true); setCropError(''); setCropFullImageResult(null)
     try {
       const effectiveAge = age.trim() === '' ? 50 : Number(age)
-      const response = await classify(img.file, effectiveAge, sex || 'unknown', site || 'unknown', active.signal)
+      const response = await classify(img.file, effectiveAge, sex || 'female', site || 'unknown', active.signal)
       if (!active.signal.aborted) setCropFullImageResult(response)
     } catch (failure) {
       if (!active.signal.aborted) setCropError(failure instanceof Error ? failure.message : 'The comparison could not be completed. Please retry.')
@@ -563,7 +572,7 @@ function useSessionState() {
     stabilityMode, setStabilityMode,
     stabilityStartedAt,
     runStabilityAudit,
-    tool, setTool, region, setRegion, history, setHistory, zoom, setZoom, view, setView,
+    tool, setTool, region, setRegion, roiSource, setRoiSource, history, setHistory, zoom, setZoom, view, setView,
   }
 }
 

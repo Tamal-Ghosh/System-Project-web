@@ -1,5 +1,5 @@
 export interface Point { x: number; y: number }
-export interface Region { kind: 'rectangle' | 'freehand'; points: Point[] }
+export interface Region { kind: 'rectangle' | 'freehand'; points: Point[]; source?: 'manual' | 'segmentation' }
 export interface Bounds { x: number; y: number; width: number; height: number }
 
 export interface ModelInputGeometry {

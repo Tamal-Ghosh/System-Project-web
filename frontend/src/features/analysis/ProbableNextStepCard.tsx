@@ -36,7 +36,7 @@ export function ProbableNextStepCard({ result }: { result: ClassificationResult 
   // Determine current active triage and action
   const currentTriage = isEscalated ? 'Urgent (2-Week Wait)' : step.triage_urgency
   const currentAction = isEscalated
-    ? 'Urgent Dermatology Referral / Excision Biopsy (Escalated via Clinical Symptoms)'
+    ? 'Suggested Specialist Review Consideration (Flagged via Clinical Signs)'
     : step.action_label
 
   const mappedNextAction: NextAction = isEscalated
@@ -88,7 +88,7 @@ export function ProbableNextStepCard({ result }: { result: ClassificationResult 
           <div className="next-step-badge-row">
             <span className="next-step-eyebrow">
               <Zap size={14} className="accent-icon" />
-              Clinical Decision Support (CDS)
+              Research Decision Support (Non-Diagnostic)
             </span>
             <span
               className={`triage-badge triage-badge--${
@@ -115,7 +115,7 @@ export function ProbableNextStepCard({ result }: { result: ClassificationResult 
           type="button"
           className="button button--primary next-step-apply-btn"
           onClick={handleApplyToReport}
-          title="Apply this recommended next action to Doctor Report"
+          title="Copy this research summary to Clinician Worksheet"
         >
           <FileText size={15} />
           <span>Apply to Report</span>

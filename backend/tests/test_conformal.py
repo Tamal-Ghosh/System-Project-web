@@ -71,3 +71,19 @@ def test_coverage_adjustability():
     res_80 = evaluate_conformal_prediction(scores, coverage=0.80)
     res_99 = evaluate_conformal_prediction(scores, coverage=0.99)
     assert res_80["set_size"] <= res_99["set_size"]
+
+
+def test_single_image_policy_disables_formal_coverage_guarantee():
+    scores = [
+        {"label": "NV", "score": 0.96},
+        {"label": "MEL", "score": 0.04},
+    ]
+    paired = evaluate_conformal_prediction(scores, coverage=0.95, input_policy="paired_dermoscopic_clinical")
+    single = evaluate_conformal_prediction(scores, coverage=0.95, input_policy="single_dermoscopic_duplicated")
+    assert paired["coverage_guaranteed"] is True
+    assert paired["calibration_scope"] == "paired_oof_calibrated"
+    assert single["coverage_guaranteed"] is False
+    assert single["calibration_scope"] == "nominal_paired_oof_quantile_only"
+    assert single["input_policy"] == "single_dermoscopic_duplicated"
+    assert "statistical guarantee" not in single["clinical_summary"].lower()
+    assert "does not apply" in single["clinical_summary"].lower()
