@@ -535,7 +535,7 @@ export function SubgroupPerformancePanel() {
 
           <div>
             <label style={{ display: 'block', fontSize: '14.5px', fontWeight: 650, color: '#1e293b', marginBottom: '7px' }}>
-              Biological Sex
+              Gender
             </label>
             <select
               value={patientGender}
@@ -843,7 +843,7 @@ export function SubgroupPerformancePanel() {
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left' }}>
                 <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>Body Location</th>
-                <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>AI Status</th>
+                <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>Status</th>
                 <th style={{ padding: '12px 14px', color: '#1e293b', fontWeight: 700 }}>Reason</th>
               </tr>
             </thead>

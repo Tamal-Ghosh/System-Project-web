@@ -50,7 +50,7 @@ export function ImageWorkspace({
 }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const svg = useRef<SVGSVGElement>(null)
-  const { patientName, setPatientName, patientId, setPatientId, age, setAge, sex, setSex, site, setSite, tool, setTool, region, setRegion, history, setHistory, zoom, setZoom, view, setView } = useAnalysisSession()
+  const { patientName, setPatientName, patientId, setPatientId, age, setAge, sex, setSex, site, setSite, tool, setTool, region, setRegion, setRoiSource, history, setHistory, zoom, setZoom, view, setView, segHasMask, segMaskCanvas } = useAnalysisSession()
   const [draft, setDraft] = useState<Region | null>(null)
   const [dragState, setDragState] = useState<{
     startPoint: Point
@@ -175,6 +175,39 @@ export function ImageWorkspace({
     }
     const snapped = snapRegionToSquare(baseRegion, image.width, image.height)
     setHistory(prev => [...prev, region])
+    setRoiSource('manual')
+    setRegion(snapped)
+  }
+
+  function applySegmentationRoi() {
+    if (!image || !segHasMask) return
+    const ctx = segMaskCanvas.current.getContext('2d')
+    if (!ctx) return
+    const { data, width, height } = ctx.getImageData(0, 0, image.width, image.height)
+    let minX = width, minY = height, maxX = -1, maxY = -1
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (data[(y * width + x) * 4 + 3] > 0) {
+          if (x < minX) minX = x
+          if (x > maxX) maxX = x
+          if (y < minY) minY = y
+          if (y > maxY) maxY = y
+        }
+      }
+    }
+    if (maxX < minX || maxY < minY) return
+    const boxW = maxX - minX + 1
+    const boxH = maxY - minY + 1
+    const padX = Math.round(boxW * 0.15)
+    const padY = Math.round(boxH * 0.15)
+    const x0 = Math.max(0, minX - padX)
+    const y0 = Math.max(0, minY - padY)
+    const x1 = Math.min(width, maxX + 1 + padX)
+    const y1 = Math.min(height, maxY + 1 + padY)
+    const baseRegion: Region = { kind: 'rectangle', points: [{ x: x0, y: y0 }, { x: x1, y: y1 }], source: 'segmentation' }
+    const snapped = { ...snapRegionToSquare(baseRegion, width, height), source: 'segmentation' as const }
+    setHistory(prev => [...prev, region])
+    setRoiSource('segmentation')
     setRegion(snapped)
   }
 
@@ -182,7 +215,7 @@ export function ImageWorkspace({
     <header className="clinical-panel-heading"><div><h2>Lesion image</h2></div></header>
     <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Choose dermoscopic image" onChange={event => { const file = event.target.files?.[0]; if (file) onFile(file); event.target.value = '' }} />
     <div className="clinical-toolbar" aria-label="Image tools">
-      <div className="tool-group"><button disabled={!image || view !== 'original'} aria-pressed={tool === 'rectangle'} className={tool === 'rectangle' ? 'selected' : ''} onClick={() => setTool('rectangle')}><Square size={16} />Rectangle</button><button disabled={!image || view !== 'original'} aria-pressed={tool === 'freehand'} className={tool === 'freehand' ? 'selected' : ''} onClick={() => setTool('freehand')}><Pencil size={16} />Freehand</button></div>
+      <div className="tool-group"><button disabled={!image || view !== 'original'} aria-pressed={tool === 'rectangle'} className={tool === 'rectangle' ? 'selected' : ''} onClick={() => setTool('rectangle')}><Square size={16} />Rectangle</button><button disabled={!image || view !== 'original'} aria-pressed={tool === 'freehand'} className={tool === 'freehand' ? 'selected' : ''} onClick={() => setTool('freehand')}><Pencil size={16} />Freehand</button><button disabled={!image || view !== 'original' || !segHasMask} title={segHasMask ? 'Use segmentation mask bounding box as square raw ROI crop (15% margin)' : 'Run segmentation first to use Seg ROI'} onClick={applySegmentationRoi}><Crop size={16} />Seg ROI</button></div>
       <div className="tool-group compact"><button disabled={!history.length} aria-label="Undo region selection" title="Undo" onClick={() => { setRegion(history.at(-1) ?? null); setHistory(previous => previous.slice(0, -1)); setView('original') }}><Undo2 size={16} /></button><button disabled={!image} onClick={reset} aria-label="Reset selection and zoom" title="Reset"><RotateCcw size={16} /></button><span className="tool-divider" /><button disabled={!image || zoom <= 1 || view !== 'original'} aria-label="Zoom out" onClick={() => setZoom(value => Math.max(1, value - .5))}><ZoomOut size={16} /></button><button disabled={!image || zoom >= 4 || view !== 'original'} aria-label="Zoom in" onClick={() => setZoom(value => Math.min(4, value + .5))}><ZoomIn size={16} /></button><button disabled={!image || view !== 'original'} aria-label="Fit image" title="Fit image" onClick={() => setZoom(1)}><Maximize size={16} /></button></div>
     </div>
     <div className={`clinical-viewport ${dragOver ? 'is-dragging' : ''}`} onDragOver={event => { event.preventDefault(); setDragOver(true) }} onDragLeave={() => setDragOver(false)} onDrop={event => { event.preventDefault(); setDragOver(false); const file = event.dataTransfer.files[0]; if (file) onFile(file) }}>

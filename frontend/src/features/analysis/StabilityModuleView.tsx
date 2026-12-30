@@ -210,7 +210,7 @@ export function StabilityModuleView() {
           />
         </label>
         <label>
-          Sex
+          Gender
           <select value={sex || 'female'} onChange={e => setSex(e.target.value)} disabled={busy}>
             <option value="female">Female</option>
             <option value="male">Male</option>

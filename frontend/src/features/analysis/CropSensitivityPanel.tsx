@@ -15,7 +15,7 @@ function percent(score: number) {
 
 export function CropSensitivityPanel() {
   const {
-    image, region, result, loading,
+    image, region, roiSource, result, loading,
     cropFullImageResult: fullImageResult,
     cropWorking: working,
     cropError: error,
@@ -59,17 +59,16 @@ export function CropSensitivityPanel() {
     {sameModelVersion && cropTop && fullTop && largestChange && <div className="crop-sensitivity-results" aria-live="polite">
       <div className="crop-sensitivity-summary">
         <article className="crop-sensitivity-result-card">
-          <span>Selected crop</span>
+          <span style={{ fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#0f766e' }}>{region?.source === 'segmentation' || roiSource === 'segmentation' ? 'Segmentation' : 'Manual crop'}</span>
           <strong>{cropTop.label}</strong>
           <b>{percent(cropTop.score)}</b>
         </article>
         <article className="crop-sensitivity-result-card">
-          <span>Full image</span>
+          <span style={{ fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#334155' }}>Full image</span>
           <strong>{fullTop.label}</strong>
           <b>{percent(fullTop.score)}</b>
         </article>
       </div>
-      <p className="crop-sensitivity-model">Compared with the same model version: {fullImageResult.model_version}</p>
       <p className="crop-sensitivity-shift">
         {cropTop.label === fullTop.label
           ? 'The leading class stayed the same. The largest class-score change was ' + largestChange.label + ': ' + (largestChange.delta > 0 ? '+' : '') + (largestChange.delta * 100).toFixed(1) + ' percentage points.'
@@ -91,7 +90,7 @@ export function CropSensitivityPanel() {
           </table>
         </div>
       </details>
-      <p className="crop-sensitivity-disclosure"><Info size={15} />Score changes describe this model's response to two different image inputs. They are not a diagnostic sensitivity measure or proof of clinical correctness. A freehand selection is evaluated using its rectangular bounding crop. This comparison is not saved.</p>
+      <p className="crop-sensitivity-disclosure"><Info size={15} />Score changes describe this model's response to two different image inputs. They are not a diagnostic sensitivity measure or proof of clinical correctness. A freehand selection is evaluated using its rectangular bounding crop.</p>
     </div>}
   </section>
 }

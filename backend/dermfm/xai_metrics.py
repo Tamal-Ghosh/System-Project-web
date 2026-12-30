@@ -4,7 +4,40 @@ Ranks use signed patch sums for additive maps and patch means for relative maps.
 No metric here claims lesion localization or clinical correctness.
 """
 import numpy as np
-from scipy.stats import spearmanr
+try:
+    from scipy.stats import spearmanr
+except ModuleNotFoundError:
+    def _rankdata(x):
+        x = np.asarray(x, dtype=np.float64).ravel()
+        order = np.argsort(x, kind='mergesort')
+        ranks = np.empty_like(order, dtype=np.float64)
+        sorted_x = x[order]
+        n = len(sorted_x)
+        i = 0
+        while i < n:
+            j = i + 1
+            while j < n and sorted_x[j] == sorted_x[i]:
+                j += 1
+            avg_rank = 0.5 * (i + j - 1) + 1.0
+            ranks[order[i:j]] = avg_rank
+            i = j
+        return ranks
+
+    class _SpearmanResult:
+        def __init__(self, statistic):
+            self.statistic = statistic
+            self.pvalue = float('nan')
+        def __iter__(self):
+            return iter((self.statistic, self.pvalue))
+
+    def spearmanr(a, b):
+        ra = _rankdata(a)
+        rb = _rankdata(b)
+        da = ra - ra.mean()
+        db = rb - rb.mean()
+        denom = np.sqrt((da * da).sum() * (db * db).sum())
+        rho = float((da * db).sum() / denom) if denom > 0 else float('nan')
+        return _SpearmanResult(rho)
 
 
 def patch_values(values, patch_size=16, additive=False):
