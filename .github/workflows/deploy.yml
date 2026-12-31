@@ -20,6 +20,8 @@ jobs:
             cd ~/System-Project-web
             git fetch origin main
             git reset --hard origin/main
+            sed -i '/SEGMENTATION_SERVICE_URL/d' compose.yaml
+            sed -i '/_THREADS:/s/8/2/' compose.yaml
             set -a
             [ -f frontend/.env ] && . ./frontend/.env
             set +a
