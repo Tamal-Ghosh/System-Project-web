@@ -10,16 +10,16 @@ DermaScope is a clinical decision-support and research interface built around th
 
 - **11-Class Classification (E55 DermFM):**
   - 5-fold ensemble inference (`MEL`, `BCC`, `SCCKA`, `NV`, `BKL`, `AKIEC`, `DF`, `VASC`, `INF`, `BEN_OTH`, `MAL_OTH`) with optional TTA.
-  - Interactive ROI crop (`Original photo`, `Selected crop`, `Model View (224 × 224)` with `Margin alert`), patient metadata (`Patient name`, `Patient ID`, `Age`, `Gender`, `Lesion location`), and request cancellation.
+  - Interactive ROI crop (`Rectangle`, `Freehand`, and `Seg ROI` — segmentation-guided square raw ROI crop with 15% margin; `Original photo`, `Selected crop`, `Model View (224 × 224)` with `Margin alert`), patient metadata (`Patient name`, `Patient ID`, `Age`, `Gender`, `Lesion location`) with missing-field validation, and request cancellation.
 - **Explainable AI (XAI) & Numerical Faithfulness:**
   - On-demand **AttnLRP** heatmaps (`Overlay`, `Positive/Negative`, `Absolute magnitude`, `Original (224×224)`) with opacity control.
   - Exact grouped **Metadata Shapley Values** (`age`, `sex`, `site`).
-  - Live **Numerical XAI Evaluation** (`Deletion AUC`, `Insertion AUC`, `Stability ρ`, and Fold-0 ROAR/KAR retraining curves).
+  - Live **Numerical XAI Evaluation** (`Deletion AUC`, `Insertion AUC`, `Stability ρ` with pure-NumPy fallback, and Fold-0 ROAR/KAR retraining curves).
 - **Lesion Segmentation (`segformer_b2`):**
   - Pinned SMP **SegFormer MiT-B2** full-image mask generation with `View` / `Add to mask` / `Erase` brush tools, `Overlay` / `Black & white mask` display modes, `Undo` / `Reset`, opacity/brush sliders, and PNG export.
 - **Uncertainty & Advanced Analysis (`/analysis`):**
   - **Uncertainty Tab:** AI Certainty (`top_two_margin` + conformal set size), Safety Guardrail, Image Quality score, and Skin Photo Check (OOD).
-  - **Advanced Modules:** Crop Sensitivity, Prediction Stability stress-testing (`fast` / `ensemble`), and Conformal Prediction Sets.
+  - **Advanced Modules:** Crop Sensitivity (labelling `Segmentation` vs `Manual crop` separately), Prediction Stability stress-testing (`fast` / `ensemble`), and experimental Conformal Prediction Sets (`coverage_guaranteed = false` under single-image web inference).
 - **Model Evidence (`/evidence`):**
   - Temperature-scaling Calibration evidence, 11-class Validation sensitivity benchmarks, and **Location Reliability Matrix** (`Body Location`, `AI Status`, `Reason`).
 - **Clinical Reports (`/reports`, `/reports/new`):**
