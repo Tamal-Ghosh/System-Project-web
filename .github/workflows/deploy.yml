@@ -1,0 +1,35 @@
+name: Deploy to Azure VM
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: 135.235.216.18
+          username: azureuser
+          key: ${{ secrets.AZURE_VM_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/System-Project-web
+            git fetch origin main
+            git reset --hard origin/main
+            sed -i '/SEGMENTATION_SERVICE_URL/d' compose.yaml
+            sed -i '/_THREADS:/s/8/2/' compose.yaml
+            set -a
+            [ -f frontend/.env ] && . ./frontend/.env
+            set +a
+            MODEL_ASSETS_DIR=~/DermascopeModelAssets/e55 \
+            SEGMENTATION_ASSETS_DIR=~/DermascopeModelAssets/segformer-gate2-real \
+            docker compose -f compose.yaml -f compose.build.yaml up -d --build
+            cid=$(docker create dermascope-frontend:dermfm-v2)
+            rm -rf frontend/dist
+            docker cp "${cid}:/usr/share/nginx/html" frontend/dist
+            docker rm "${cid}"
+            docker compose -f compose.yaml restart frontend
